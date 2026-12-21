@@ -84,6 +84,7 @@ h2 .sap{font-size:13px;margin-left:8px}
 .io-st.err{color:var(--red)}
 button.warn{border-color:var(--red);color:var(--red)}
 button.warn.armed{background:var(--red);color:var(--bg)}
+.csvout{width:100%;min-height:8em;font:13px/1.4 ui-monospace,Menlo,monospace;margin-top:8px}
 .cols{font-size:13px;color:var(--mute);margin-top:-4px}
 .cols code{font:12px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -628,13 +629,34 @@ const IO={
       const k=kindFor(r,pt);if(!k)return t.skip(`movement type ${r.BWART||'(blank)'} not used`);
       S.txns.push({id:uid('t'),per:p,part:pt.id,kind:k[0],qty:k[1]*Math.abs(pnum(r.MENGE)),ref:r.EBELN||r.AUFNR||r.VBELN||r.XBLNR||'',mblnr:r.MBLNR||''});t.add++})}}
 };
+// export: same headers the upload reads, so a copied table can be uploaded again unchanged
+const csvCell=v=>{v=String(v??'');return /[",\n\t;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const conNo=id=>con(id)?.no||'',pn=id=>part(id)?.pn||'',per1=p=>p==null?'':S.prefix+(p+1);
+const EX={
+  cons:()=>[['VBELN','KTEXT','KUNNR','NAME1','NETWR'],...S.contracts.map(k=>[k.no,k.title,k.kunnr||'',k.cust,fmt(S.clins.filter(l=>l.con===k.id).reduce((t,l)=>t+num(l.qty)*num(l.price),0))])],
+  clins:()=>[['VBELN','POSNR','MATNR','KWMENG','NETPR','NETWR'],...S.clins.map(l=>[conNo(l.con),l.no,pn(l.part),num(l.qty),num(l.price),fmt(num(l.qty)*num(l.price))])],
+  sched:()=>[['VBELN','POSNR','EDATU','WMENG'],...S.clins.flatMap(l=>l.deliv.map((q,p)=>[conNo(l.con),l.no,per1(p),num(q)]).filter(r=>r[3]))],
+  parts:()=>[['MATNR','MAKTX','BESKZ','DZEIT','PLIFZ','LABST'],...S.parts.map(p=>[p.pn,p.name,p.src==='Buy'?'F':'E',p.src==='Buy'?'':num(p.lt),p.src==='Buy'?num(p.lt):'',num(p.onhand)])],
+  ords:()=>[['EBELN','EBELP','AUFNR','MATNR','MENGE','EINDT','GLTRS'],...S.orders.map(o=>{const po=part(o.part)?.src==='Buy',[a,b='']=String(o.no).split('/');
+    return po?[a,b,'',pn(o.part),num(o.qty),per1(o.prom),'']:['','',o.no,pn(o.part),num(o.qty),'',per1(o.prom)]})],
+  asm:()=>[['MAST-MATNR','IDNRK','MENGE'],...S.asm.map(a=>[pn(a.parent),pn(a.child),num(a.qty)])],
+  txns:()=>[['MBLNR','BUDAT','MATNR','BWART','MENGE','EBELN','AUFNR','VBELN'],...[...S.txns].sort((a,b)=>a.per-b.per).map(x=>{const q=num(x.qty),neg=q<0,
+    bw={Completion:neg?'102':'101',Receipt:neg?'102':'101',Shipment:neg?'602':'601',Scrap:neg?'552':'551'}[x.kind]||'';
+    return [x.mblnr||'',per1(x.per),pn(x.part),bw,Math.abs(q),x.kind==='Receipt'?x.ref:'',x.kind==='Completion'?x.ref:'',x.kind==='Shipment'?x.ref:'']})]
+};
 const hostBar=k=>k==='sched'?$('bar-sched'):$({cons:'addcon',clins:'addclin',parts:'addpart',ords:'addord',asm:'addasm',txns:'addtx'}[k]).parentElement;
 Object.entries(IO).forEach(([k,c])=>{
   const bar=hostBar(k);
-  bar.insertAdjacentHTML('beforeend',`<button id="up-${k}">Upload file</button><input type="file" id="f-${k}" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden aria-label="Upload ${c.label}"><button class="warn" id="pg-${k}">Purge</button><span class="io-st" id="st-io-${k}" role="status"></span>`);
-  bar.insertAdjacentHTML('afterend',`<p class="cols">Upload CSV, tab-delimited text or Excel with a header row of SAP field names: <code>${esc(c.cols)}</code>. Rows that match an existing key update it; others are added.</p>`);
+  bar.insertAdjacentHTML('beforeend',`<button id="up-${k}">Upload file</button><input type="file" id="f-${k}" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden aria-label="Upload ${c.label}"><button id="cp-${k}">Copy CSV</button><button class="warn" id="pg-${k}">Purge</button><span class="io-st" id="st-io-${k}" role="status"></span>`);
+  bar.insertAdjacentHTML('afterend',`<p class="cols">Upload CSV, tab-delimited text or Excel with a header row of SAP field names: <code>${esc(c.cols)}</code>. Rows that match an existing key update it; others are added.${k==='txns'?' Material documents have no key, so uploading the same file twice adds them twice.':''} Copy CSV gives the same columns.</p><textarea class="csvout" id="ta-${k}" readonly hidden aria-label="${esc(c.label)} as CSV"></textarea>`);
   const st=(m,err)=>{const e=$('st-io-'+k);e.textContent=m;e.className='io-st'+(err?' err':'')};
   $('up-'+k).onclick=()=>$('f-'+k).click();
+  $('cp-'+k).onclick=async()=>{
+    const rows=EX[k](),txt=rows.map(r=>r.map(csvCell).join(',')).join('\n'),ta=$('ta-'+k),n=rows.length-1;
+    ta.value=txt;
+    try{await navigator.clipboard.writeText(txt);ta.hidden=true;st(`Copied ${n} ${c.label} as CSV. Paste into Excel or a .csv file.`)}
+    catch(e){ta.hidden=false;ta.focus();ta.select();st(`Clipboard blocked: the ${n} rows are selected below, press Ctrl+C or ⌘C to copy.`)}
+  };
   $('f-'+k).onchange=async e=>{
     const f=e.target.files[0];e.target.value='';if(!f)return;st('Reading '+f.name+'…');
     try{
