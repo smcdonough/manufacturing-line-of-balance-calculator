@@ -13,7 +13,13 @@ beyond Google Fonts.
   blue = stock, green = order promised in time, yellow = order promised late,
   purple = order with no promise date, red = no supply.
 - **Progress chart:** actual (from material documents) versus the line of
-  balance at a chosen review period.
+  balance at a chosen status date.
+- **Calendar dates:** columns are days, ISO weeks or months from a horizon
+  start date. Schedule lines (EDATU), promise dates (EINDT / GLTRS) and
+  posting dates (BUDAT) are real dates; lead times (DZEIT / PLIFZ) are in
+  calendar days.
+- **Each table** can be uploaded from CSV, tab-delimited text or Excel with
+  SAP field-name headers, copied out as CSV, and purged.
 
 Tables and fields use SAP (ECC / S/4HANA) names: VBAK, VBAP, VBEP,
 MARA/MAKT/MARC/MARD, MAST/STPO, EKPO/EKES, AFKO/AFPO and MSEG/MATDOC.

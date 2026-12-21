@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Line of balance</title>
-<meta name="claude:search" content="A manufacturing line of balance (LOB) calculator using SAP table and field names. Enter contracts (VBAK), items (VBAP) with schedule lines (VBEP), materials (MARA/MARC/MARD), bills of material (MAST/STPO), purchase and production orders and material documents (MSEG/MATDOC), and the page computes the cumulative quantity of each contracted material and its components needed by each period. Results show as a grid with the assembly down the left and time periods across, with each cell colored by whether it is filled from stock, an on-time order, a late order, an order with no promise date or nothing, plus a progress chart. Each table can be loaded from an uploaded CSV or Excel file and purged.">
+<meta name="claude:search" content="A manufacturing line of balance (LOB) calculator using SAP table and field names. Enter contracts (VBAK), items (VBAP) with schedule lines (VBEP), materials (MARA/MARC/MARD), bills of material (MAST/STPO), purchase and production orders and material documents (MSEG/MATDOC), and the page computes the cumulative quantity of each contracted material and its components needed by each date column (days, weeks or months). Results show as a grid with the assembly down the left and time periods across, with each cell colored by whether it is filled from stock, an on-time order, a late order, an order with no promise date or nothing, plus a progress chart. Each table can be loaded from an uploaded CSV or Excel file and purged.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -100,17 +100,20 @@ button.warn.armed{background:var(--red);color:var(--bg)}
 <main>
 <header>
   <h1>Line of balance</h1>
-  <p class="lede">Each cell is the quantity of that material that must be finished by the end of the period to meet a contract item's schedule lines, offset by its cumulative lead time from delivery.</p>
+  <p class="lede">Each cell is the quantity of that material that must be finished by the end of that date column to meet a contract item's schedule lines, offset by its cumulative lead time in days from delivery.</p>
   <p id="finding"></p>
 </header>
 
 <div class="bar">
   <label for="selC"><span>Contract<span class="sap">VBAK-VBELN</span></span><select id="selC"></select></label>
   <label for="selL"><span>Item<span class="sap">VBAP-POSNR</span></span><select id="selL"></select></label>
-  <label for="review">Review period<select id="review"></select></label>
+  <label for="review">Status date<input type="date" id="review"></label>
+  <label for="hstart">Horizon start<input type="date" id="hstart"></label>
+  <label for="bsize">Columns<select id="bsize"><option value="day">Days</option><option value="week">Weeks</option><option value="month">Months</option></select></label>
+  <label for="nper">How many<input id="nper" type="number" min="1" max="120"></label>
   <div><div class="note" style="margin:0 0 4px">Show</div>
     <div class="seg" role="group" aria-label="Quantity view">
-      <button id="vCum" aria-pressed="true">Cumulative</button><button id="vPer" aria-pressed="false">Per period</button>
+      <button id="vCum" aria-pressed="true">Cumulative</button><button id="vPer" aria-pressed="false">Per column</button>
     </div></div>
   <button id="undo">Undo</button>
   <button id="copy">Copy CSV</button>
@@ -119,7 +122,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
 
 <div class="key" style="margin:0 0 8px"><span><i class="c0"></i>Filled from stock</span><span><i class="c1"></i>Filled by an order promised in time</span><span><i class="c2"></i>Filled by an order promised late</span><span><i class="c3"></i>Order has no promise date</span><span><i class="c4"></i>No supply: no stock or order</span></div>
 <div class="scroll"><table id="grid"></table></div>
-<p class="note">Only materials on contract items (VBAP), and the components in their bills of material (STPO), are planned. Lead time (MARC-DZEIT / PLIFZ) = periods a material must be complete before its parent. Offset = cumulative lead time back from delivery. Requirements beyond the last period hold at the item total. Each cell is colored by how that period's requirement is filled: stock first, then purchase and production orders in promise-date order, across every contract. Hover a cell for the breakdown. Sample data: edit, upload or purge the tables below.</p>
+<p class="note">Only materials on contract items (VBAP), and the components in their bills of material (STPO), are planned. Lead time (MARC-DZEIT / PLIFZ) = days a material must be complete before its parent. Offset = cumulative lead time in days back from delivery, so a component's need date = schedule line date (EDATU) minus its offset. Schedule lines before the horizon count in the first column. Each cell is colored by how the requirements falling in that column are filled: stock first, then purchase and production orders in promise-date order, across every contract. Hover a cell for the breakdown. Sample data: edit, upload or purge the tables below.</p>
 <textarea id="csvbox" readonly aria-label="CSV export"></textarea>
 
 <section>
@@ -145,22 +148,18 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   <div>
     <h2>Schedule lines<span class="sap">VBEP</span></h2>
     <p class="lede" id="schedSub">Order quantity (WMENG) due by delivery date (EDATU) for each item on the selected contract.</p>
-    <div class="bar" style="margin-top:12px">
-      <label for="nper">Periods<input id="nper" type="number" min="1" max="60"></label>
-      <label for="pfx">Period label<input id="pfx" type="text" style="width:7em"></label>
-    </div>
     <div class="scroll"><table id="sched" class="ed"></table></div>
-    <div class="bar" style="margin-top:12px" id="bar-sched"></div>
+    <div class="bar" style="margin-top:12px" id="bar-sched"><button class="pri" id="addline">Add schedule line</button></div>
   </div>
   <div>
     <h2>Materials<span class="sap">MARA · MAKT · MARC · MARD</span></h2>
-    <p class="lede">One row per material. Lead time is in-house production time (MARC-DZEIT) for procurement type E and planned delivery time (MARC-PLIFZ) for F, entered here in periods rather than days. Unrestricted stock (MARD-LABST) is available at the start of period 1. Actual is summed from the material documents up to the review period.</p>
+    <p class="lede">One row per material. Lead time is in-house production time (MARC-DZEIT) for procurement type E and planned delivery time (MARC-PLIFZ) for F, in calendar days. Unrestricted stock (MARD-LABST) is available from the start. Actual is summed from the material documents posted on or before the status date.</p>
     <div class="scroll" style="margin-top:12px"><table id="parts" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addpart">Add material</button></div>
   </div>
   <div>
     <h2>Purchase and production orders<span class="sap">EKPO · EKES · AFKO · AFPO</span></h2>
-    <p class="lede">Open purchase order items and production orders. The promise date is the vendor confirmation date (EKES-EINDT) for a purchase order, or the scheduled finish date (AFKO-GLTRS) for a production order. Orders without one show purple. Requirements with no stock or order left show red.</p>
+    <p class="lede">Open purchase order items and production orders. The promise date is the vendor confirmation date (EKES-EINDT) for a purchase order, or the scheduled finish date (AFKO-GLTRS) for a production order. Leave it blank when there is none. Orders without one show purple. Requirements with no stock or order left show red.</p>
     <div class="scroll" style="margin-top:12px"><table id="ords" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addord">Add order</button></div>
   </div>
@@ -188,11 +187,11 @@ button.warn.armed{background:var(--red);color:var(--bg)}
       <tr><td>Contracts</td><td>VBAK, KNA1</td><td>VBELN sales document, KTEXT description, KUNNR sold-to party, KNA1-NAME1 name, NETWR net value</td><td>Contract document category VBTYP G.</td></tr>
       <tr><td>Contract items</td><td>VBAP</td><td>POSNR item, MATNR material, KWMENG order quantity, NETPR net price, NETWR net value</td><td></td></tr>
       <tr><td>Schedule lines</td><td>VBEP</td><td>ETENR schedule line, EDATU delivery date, WMENG order quantity</td><td>SAP contracts don't carry schedule lines: these come from the release orders or scheduling agreements against the contract.</td></tr>
-      <tr><td>Materials</td><td>MARA, MAKT, MARC, MARD</td><td>MATNR material, MAKTX description, BESKZ procurement type, DZEIT in-house production time, PLIFZ planned delivery time, LABST unrestricted stock</td><td>DZEIT and PLIFZ are in days in SAP; this page uses periods.</td></tr>
+      <tr><td>Materials</td><td>MARA, MAKT, MARC, MARD</td><td>MATNR material, MAKTX description, BESKZ procurement type, DZEIT in-house production time, PLIFZ planned delivery time, LABST unrestricted stock</td><td>Calendar days, as in SAP. Working-day factory calendars are not applied.</td></tr>
       <tr><td>Bills of material</td><td>MAST, STKO, STPO</td><td>MAST-MATNR header material, STPO-IDNRK component, STPO-MENGE component quantity</td><td>Quantity is per STKO-BMENG base quantity; this page assumes a base of 1.</td></tr>
       <tr><td>Purchase orders</td><td>EKPO, EKES</td><td>EBELN purchasing document, EBELP item, MATNR, MENGE quantity, EKES-EINDT confirmed delivery date</td><td>No confirmation in EKES = no promise date (purple).</td></tr>
       <tr><td>Production orders</td><td>AFKO, AFPO</td><td>AUFNR order, AFPO-MATNR, AFPO-PSMNG order quantity, AFKO-GLTRS scheduled finish</td><td></td></tr>
-      <tr><td>Material documents</td><td>MSEG (ECC), MATDOC (S/4HANA)</td><td>MBLNR, MATNR, BWART movement type, MENGE, BUDAT posting date, EBELN / AUFNR / VBELN reference</td><td>101 goods receipt for PO or order, 601 goods issue for delivery, 551 scrapping.</td></tr>
+      <tr><td>Material documents</td><td>MSEG (ECC), MATDOC (S/4HANA)</td><td>MBLNR, MATNR, BWART movement type, MENGE, BUDAT posting date, EBELN / AUFNR / VBELN reference</td><td>101 goods receipt for PO or order, 601 goods issue for delivery, 551 scrapping. Uploaded dates may be YYYY-MM-DD, YYYYMMDD, DD.MM.YYYY or MM/DD/YYYY.</td></tr>
     </tbody></table></div>
 </section>
 </main>
@@ -212,59 +211,82 @@ const PARTS=[
   ['i','MTR-4000','Electric motor','Buy',3],
   ['j','SEL-5000','Seal kit','Buy',2]
  ].map(([id,pn,name,src,lt])=>({id,pn,name,src,lt}));
-// on hand stock and open supply orders: [qty, promise period index or null]
+// on hand stock and open supply orders: [qty, promise week index or null]
 const SUP={a:[10,[[60,4],[60,8],[35,null]]],b:[20,[[80,4],[65,9]]],c:[40,[[60,3],[65,6]]],d:[60,[[100,2]]],e:[25,[[90,3],[80,7]]],
   f:[30,[[100,4],[65,null]]],g:[50,[[100,5],[45,8]]],h:[120,[[150,2],[120,6]]],i:[0,[[80,2],[85,5]]],j:[100,[[60,3],[65,7]]]};
-PARTS.forEach(p=>p.onhand=SUP[p.id][0]);
+// sample calendar: weekly columns from Monday 4 Jan 2027; deliveries, promises and postings fall on the Friday of each week
+const START='2027-01-04',FRI=w=>{const d=new Date(Date.UTC(2027,0,8+7*w));return d.toISOString().slice(0,10)};
+PARTS.forEach(p=>{p.onhand=SUP[p.id][0];p.lt*=7});
 const ORDERS=[];let on=0;
-PARTS.forEach(p=>SUP[p.id][1].forEach(([qty,prom])=>{on++;ORDERS.push({id:'o'+on,no:p.src==='Buy'?String(4500006000+on):String(1000500+on),part:p.id,qty,prom})}));
+PARTS.forEach(p=>SUP[p.id][1].forEach(([qty,w])=>{on++;ORDERS.push({id:'o'+on,no:p.src==='Buy'?String(4500006000+on):String(1000500+on),part:p.id,qty,prom:w==null?null:FRI(w)})}));
 const ASM=[['a','b',1],['b','c',1],['c','d',1],['b','e',1],['e','f',1],['e','g',1],['e','h',2],['b','i',1],['b','j',1]]
  .map(([parent,child,qty],k)=>({id:'b'+(k+1),parent,child,qty}));
 const CONS=[{id:'k1',no:'40000142',title:'Hydraulic pump production',kunnr:'100231',cust:'Northfield Equipment Co.'},
             {id:'k2',no:'40000217',title:'Seal kit spares',kunnr:'100487',cust:'Harbor Fleet Services'}];
 const CLINS=[
-  {id:'l1',con:'k1',no:'000010',part:'a',qty:165,price:4850,deliv:[0,0,5,10,15,15,20,20,20,20,20,20]},
-  {id:'l2',con:'k1',no:'000020',part:'e',qty:30,price:1240,deliv:[0,0,0,0,0,5,5,5,5,5,5,0]},
-  {id:'l3',con:'k2',no:'000010',part:'j',qty:60,price:96,deliv:[0,0,0,10,10,10,10,10,10,0,0,0]}];
-// completions / receipts / shipments by period (Wk 1..5)
+  {id:'l1',con:'k1',no:'000010',part:'a',qty:165,price:4850},
+  {id:'l2',con:'k1',no:'000020',part:'e',qty:30,price:1240},
+  {id:'l3',con:'k2',no:'000010',part:'j',qty:60,price:96}];
+const WEEKLY={l1:[0,0,5,10,15,15,20,20,20,20,20,20],l2:[0,0,0,0,0,5,5,5,5,5,5,0],l3:[0,0,0,10,10,10,10,10,10,0,0,0]};
+const LINES=[];for(const c in WEEKLY){let et=0;WEEKLY[c].forEach((q,w)=>{if(q)LINES.push({id:c+'e'+(++et),clin:c,et,date:FRI(w),qty:q})})}
+// goods movements by week (weeks 1..5)
 const TX={a:[0,0,5,10,15],b:[0,5,10,13,15],c:[10,15,20,20,23],d:[30,30,30,30,30],e:[5,10,15,18,18],f:[15,20,20,20,23],g:[20,20,20,25,25],h:[0,60,60,60,60],i:[0,12,20,20,20],j:[0,30,0,30,30]};
 const txns=[];let tn=0;
-for(let p=0;p<5;p++)PARTS.forEach((pt,k)=>{const q=TX[pt.id][p];if(q){const kd=pt.id==='a'?'Shipment':pt.src==='Buy'?'Receipt':'Completion';txns.push({id:'t'+(++tn),per:p,part:pt.id,kind:kd,qty:q,ref:String((kd==='Receipt'?4500004100:kd==='Shipment'?80004100:1004100)+p*10+k)})}});
-const SAMPLE={periods:12,prefix:'Wk ',review:4,view:'cum',selC:'k1',selL:'',contracts:CONS,clins:CLINS,parts:PARTS,asm:ASM,orders:ORDERS,txns};
+for(let w=0;w<5;w++)PARTS.forEach((pt,k)=>{const q=TX[pt.id][w];if(q){const kd=pt.id==='a'?'Shipment':pt.src==='Buy'?'Receipt':'Completion';txns.push({id:'t'+(++tn),date:FRI(w),part:pt.id,kind:kd,qty:q,ref:String((kd==='Receipt'?4500004100:kd==='Shipment'?80004100:1004100)+w*10+k)})}});
+const SAMPLE={start:START,bucket:'week',periods:12,review:FRI(4),view:'cum',selC:'k1',selL:'',contracts:CONS,clins:CLINS,lines:LINES,parts:PARTS,asm:ASM,orders:ORDERS,txns};
 
 // ---------- helpers & state ----------
-const KEY='lob-state-v5',OLD=['lob-state-v4','lob-state-v3','lob-state-v2'];
+const KEY='lob-state-v6',OLD=['lob-state-v5','lob-state-v4','lob-state-v3','lob-state-v2'];
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=(v,d=0)=>{const n=parseFloat(v);return isFinite(n)?n:d};
 const fmt=n=>Math.round(n*100)/100;
 const money=n=>n.toLocaleString(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0});
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+// dates: kept as YYYY-MM-DD strings, computed as UTC day numbers so time zones never shift a day
+const DAY=864e5;
+const dn=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?Date.UTC(+m[1],m[2]-1,+m[3])/DAY:null};
+const ds=n=>new Date(n*DAY).toISOString().slice(0,10);
+const todayS=()=>{const d=new Date();return ds(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)};
+const fd=(n,o={day:'numeric',month:'short',year:'numeric'})=>n==null?'':new Date(n*DAY).toLocaleDateString(undefined,{...o,timeZone:'UTC'});
+const fds=s=>fd(dn(s));
 let S,hist=[],histT=0;
 
 function migrate(s){
   if(!s||!s.items&&!s.parts)return null;
-  if(s.parts&&s.contracts)return addSupply(s);
-  // older versions: items (+ optional asm), one global delivery schedule
-  const items=s.items,ids=new Set(items.map(i=>i.id));
-  const asm=s.asm||items.filter(i=>ids.has(i.parent)).map((i,k)=>({id:'b'+(k+1),parent:i.parent,child:i.id,qty:num(i.qty,1)}));
-  const roots=items.filter(i=>!asm.some(a=>a.child===i.id&&ids.has(a.parent)));
-  const deliv=(s.deliv||[]).slice(),tot=deliv.reduce((t,v)=>t+num(v),0);
-  return {periods:s.periods,prefix:s.prefix,review:s.review,view:s.view,selC:'k1',selL:'',
-    contracts:[{id:'k1',no:'C-0001',title:'Imported schedule',cust:''}],
-    clins:roots.map((r,k)=>({id:'l'+(k+1),con:'k1',no:String(k+1).padStart(4,'0'),part:r.id,qty:tot,price:0,deliv:deliv.slice()})),
-    parts:items.map(({id,pn,name,src,lt})=>({id,pn:pn||'',name,src:src||'Make',lt})),
-    asm,txns:(s.txns||[]).map(({item,...x})=>({...x,part:x.part||item}))};
+  if(!(s.parts&&s.contracts)){ // oldest versions: items (+ optional asm), one global delivery schedule
+    const items=s.items,ids=new Set(items.map(i=>i.id));
+    const asm=s.asm||items.filter(i=>ids.has(i.parent)).map((i,k)=>({id:'b'+(k+1),parent:i.parent,child:i.id,qty:num(i.qty,1)}));
+    const roots=items.filter(i=>!asm.some(a=>a.child===i.id&&ids.has(a.parent)));
+    const deliv=(s.deliv||[]).slice(),tot=deliv.reduce((t,v)=>t+num(v),0);
+    s={periods:s.periods,prefix:s.prefix,review:s.review,view:s.view,selC:'k1',selL:'',
+      contracts:[{id:'k1',no:'C-0001',title:'Imported schedule',cust:''}],
+      clins:roots.map((r,k)=>({id:'l'+(k+1),con:'k1',no:String(k+1).padStart(4,'0'),part:r.id,qty:tot,price:0,deliv:deliv.slice()})),
+      parts:items.map(({id,pn,name,src,lt})=>({id,pn:pn||'',name,src:src||'Make',lt})),
+      asm,txns:(s.txns||[]).map(({item,...x})=>({...x,part:x.part||item}))};
+  }
+  return toDates(addSupply(s));
 }
 function addSupply(s){ // earlier saves had no stock or supply orders: borrow the sample's for sample parts
-  if(!s.orders){const ids=new Set(s.parts.map(p=>p.id));s.orders=ORDERS.filter(o=>ids.has(o.part)).map(o=>({...o}));
+  if(!s.orders){const ids=new Set(s.parts.map(p=>p.id));
+    s.orders=ORDERS.filter(o=>ids.has(o.part)).map(o=>({...o,prom:o.prom==null?null:Math.round((dn(o.prom)-dn(START)-4)/7)}));
     s.parts.forEach(p=>{if(p.onhand==null)p.onhand=PARTS.find(x=>x.id===p.id)?.onhand||0})}
+  return s;
+}
+function toDates(s){ // saves from before dates: numbered weekly periods become weeks from the sample start, events on Fridays
+  if(s.start)return s;
+  const F=w=>ds(dn(START)+7*Math.max(0,+w||0)+4);
+  s.lines=[];s.clins.forEach(l=>{let et=0;(l.deliv||[]).forEach((q,w)=>{if(num(q))s.lines.push({id:uid('e'),clin:l.id,et:++et,date:F(w),qty:num(q)})});delete l.deliv});
+  s.parts.forEach(p=>p.lt=num(p.lt)*7);
+  s.orders.forEach(o=>o.prom=o.prom==null||o.prom===''?null:F(o.prom));
+  s.txns.forEach(x=>{x.date=F(x.per);delete x.per});
+  s.review=F(s.review??0);s.start=START;s.bucket='week';delete s.prefix;
   return s;
 }
 function load(d){
   let s=migrate(d);
   if(!s){try{for(const k of [KEY,...OLD]){s=migrate(JSON.parse(localStorage.getItem(k)));if(s)break}}catch(e){s=null}}
-  S=s?addSupply(s):structuredClone(SAMPLE);
+  S=s||structuredClone(SAMPLE);
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function push(force){const now=Date.now();if(force||now-histT>800){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()}histT=now}
@@ -273,15 +295,32 @@ function push(force){const now=Date.now();if(force||now-histT>800){hist.push(JSO
 const part=id=>S.parts.find(p=>p.id===id);
 const con=id=>S.contracts.find(c=>c.id===id);
 const pLabel=p=>p?`${p.pn||''} ${p.name||'Unnamed'}`.trim():'Missing material';
-const lbl=p=>esc(S.prefix)+(p+1);
-const rv=()=>Math.min(S.review,S.periods-1);
 const sum=a=>a.reduce((t,v)=>t+num(v),0);
+// date columns: [{s,e}] as day numbers, e inclusive
+function buckets(){
+  let s0=dn(S.start)??dn(todayS());const out=[],n=Math.max(1,Math.min(120,Math.round(num(S.periods,12))));
+  if(S.bucket==='week')s0-=(new Date(s0*DAY).getUTCDay()+6)%7;
+  const d0=new Date(s0*DAY),y=d0.getUTCFullYear(),m=d0.getUTCMonth();
+  for(let i=0;i<n;i++){
+    if(S.bucket==='day')out.push({s:s0+i,e:s0+i});
+    else if(S.bucket==='month')out.push({s:Date.UTC(y,m+i,1)/DAY,e:Date.UTC(y,m+i+1,1)/DAY-1});
+    else out.push({s:s0+7*i,e:s0+7*i+6});
+  }
+  return out;
+}
+const isoWeek=n=>{const d=new Date(n*DAY),t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+3-(d.getUTCDay()+6)%7),y=new Date(t).getUTCFullYear();return 1+Math.floor((t-Date.UTC(y,0,4))/DAY/7+((new Date(Date.UTC(y,0,4)).getUTCDay()+6)%7)/7)};
+const bHead=b=>S.bucket==='month'?fd(b.s,{month:'short',year:'numeric'}):S.bucket==='week'?`W${String(isoWeek(b.s)).padStart(2,'0')}<br><small>${fd(b.s,{day:'numeric',month:'short'})}</small>`:`${fd(b.s,{weekday:'short'})}<br><small>${fd(b.s,{day:'numeric',month:'short'})}</small>`;
+const bText=b=>S.bucket==='month'?fd(b.s,{month:'short',year:'numeric'}):S.bucket==='week'?`W${String(isoWeek(b.s)).padStart(2,'0')} ${ds(b.s)}`:ds(b.s);
+const bIndex=(n,B)=>{if(n<=B[0].e)return 0;for(let i=1;i<B.length;i++)if(n<=B[i].e)return i;return -1}; // before horizon -> first column
+const rvN=()=>dn(S.review)??dn(todayS());
 function fixSel(){
   if(!con(S.selC))S.selC=S.contracts[0]?.id||'';
   if(S.selL&&!S.clins.some(l=>l.id===S.selL&&l.con===S.selC))S.selL='';
+  const ids=new Set(S.clins.map(l=>l.id));if(S.lines.some(x=>!ids.has(x.clin)))S.lines=S.lines.filter(x=>ids.has(x.clin));
 }
 const selClins=()=>S.clins.filter(l=>l.con===S.selC&&(!S.selL||l.id===S.selL)&&part(l.part));
-const cumOf=l=>{let c=0;return Array.from({length:S.periods},(_,k)=>c+=num(l.deliv[k]))};
+const linesOf=l=>S.lines.filter(x=>x.clin===l.id&&dn(x.date)!=null);
+const cumAt=(L,n)=>L.reduce((t,x)=>dn(x.date)<=n?t+num(x.qty):t,0);
 function tree(rootId){
   const out=[];
   const walk=(pt,depth,q,o,seen)=>{
@@ -292,34 +331,38 @@ function tree(rootId){
   const r=part(rootId);if(r)walk(r,0,1,num(r.lt),new Set([r.id]));
   return out;
 }
-const reqRow=(C,r)=>C.map((_,p)=>r.q*C[Math.min(p+r.o,C.length-1)]);
-const actual=(id,upto)=>S.txns.reduce((t,x)=>x.part===id&&x.per<=upto?t+(x.kind==='Scrap'?-1:1)*num(x.qty):t,0);
-// Fill every period's requirement, across all line items, from stock first and then supply orders in promise order.
-// status: 0 stock, 1 order promised in time, 2 order promised late, 3 order with no promise date, 4 no supply
-function allocate(){
+const actual=(id,upto)=>S.txns.reduce((t,x)=>x.part===id&&dn(x.date)!=null&&dn(x.date)<=upto?t+(x.kind==='Scrap'?-1:1)*num(x.qty):t,0);
+// Every schedule line creates a requirement for each material in its item's BOM tree on the need date
+// (EDATU minus cumulative lead time). Requirements are filled in need-date order, across all contracts,
+// from stock first and then orders in promise-date order.
+// status: 0 stock, 1 order promised by the need date, 2 order promised later, 3 order with no promise date, 4 no supply
+function allocate(B){
   const dem={},out=new Map();
-  S.clins.forEach((l,ci)=>{if(!part(l.part))return;const C=cumOf(l);
-    tree(l.part).forEach((t,k)=>{const R=reqRow(C,t);R.forEach((v,p)=>{const inc=v-(p?R[p-1]:0);if(inc>1e-9)(dem[t.pt.id]=dem[t.pt.id]||[]).push({key:l.id+':'+k+':'+p,per:p,qty:inc,ci})})})});
+  S.clins.forEach((l,ci)=>{if(!part(l.part))return;const L=linesOf(l);
+    tree(l.part).forEach((t,k)=>L.forEach(x=>{const need=dn(x.date)-t.o,q=t.q*num(x.qty);
+      if(q>1e-9)(dem[t.pt.id]=dem[t.pt.id]||[]).push({key:l.id+':'+k+':'+bIndex(need,B),need,qty:q,ci})}))});
   for(const pid in dem){
     const pt=part(pid),src=[{stock:true,qty:Math.max(0,num(pt.onhand))},
-      ...S.orders.filter(o=>o.part===pid).map(o=>({no:o.no,qty:Math.max(0,num(o.qty)),prom:o.prom==null||o.prom===''?null:+o.prom})).sort((a,b)=>(a.prom??1e9)-(b.prom??1e9))];
+      ...S.orders.filter(o=>o.part===pid).map(o=>({no:o.no,qty:Math.max(0,num(o.qty)),prom:dn(o.prom)})).sort((a,b)=>(a.prom??1e9)-(b.prom??1e9))];
     let si=0;
-    dem[pid].sort((a,b)=>a.per-b.per||a.ci-b.ci).forEach(d=>{
+    dem[pid].sort((a,b)=>a.need-b.need||a.ci-b.ci).forEach(d=>{
       let need=d.qty,st=0;const how=[];
       while(need>1e-9){
         while(si<src.length&&src[si].qty<=1e-9)si++;
         if(si>=src.length){how.push(`${fmt(need)} not covered by stock or any order`);st=4;break}
         const x=src[si],take=Math.min(need,x.qty);x.qty-=take;need-=take;
-        const s2=x.stock?0:x.prom==null?3:x.prom<=d.per?1:2;st=Math.max(st,s2);
-        how.push(x.stock?`${fmt(take)} from stock`:`${fmt(take)} from ${x.no} (${x.prom==null?'no promise date':'promised '+S.prefix+(x.prom+1)})`);
+        const s2=x.stock?0:x.prom==null?3:x.prom<=d.need?1:2;st=Math.max(st,s2);
+        how.push(x.stock?`${fmt(take)} from stock`:`${fmt(take)} from ${x.no} (${x.prom==null?'no promise date':'promised '+fd(x.prom)})`);
       }
-      out.set(d.key,{st,how});
+      const c=out.get(d.key);
+      if(c){c.st=Math.max(c.st,st);c.how.push(`needed ${fd(d.need)}: `+how.join(', '))}
+      else out.set(d.key,{st,how:[`needed ${fd(d.need)}: `+how.join(', ')]});
     });
   }
   return out;
 }
 const STN=['Filled from stock','Filled by an order promised in time','Filled by an order promised late — expedite','Order has no promise date — confirm a date','No supply — place an order'];
-const blocks=()=>selClins().map(l=>{const C=cumOf(l),T=tree(l.part);return {l,C,T,R:T.map(r=>reqRow(C,r))}});
+const blocks=(B=buckets())=>selClins().map(l=>{const L=linesOf(l),T=tree(l.part);return {l,L,T,C:B.map(b=>cumAt(L,b.e)),R:T.map(t=>B.map(b=>t.q*cumAt(L,b.e+t.o)))}});
 const planned=()=>{const ids=new Set();blocks().forEach(b=>b.T.forEach(r=>ids.add(r.pt.id)));return ids};
 function descendants(id){const out=new Set([id]);let g=true;while(g){g=false;S.asm.forEach(a=>{if(out.has(a.parent)&&!out.has(a.child)){out.add(a.child);g=true}})}return out}
 function ancestors(id){const out=new Set([id]);let g=true;while(g){g=false;S.asm.forEach(a=>{if(out.has(a.child)&&!out.has(a.parent)){out.add(a.parent);g=true}})}return out}
@@ -335,28 +378,27 @@ const clinLabel=l=>`${l.no} · ${pLabel(part(l.part))}`;
 // ---------- outputs ----------
 function render(){
   fixSel();
-  const r=rv(),per=S.view==='per',B=blocks(),c=con(S.selC),AL=allocate();
+  const BK=buckets(),rn=rvN(),r=bIndex(rn,BK),per=S.view==='per',B=blocks(BK),c=con(S.selC),AL=allocate(BK),when=fd(rn);
   $('selC').innerHTML=opts(S.contracts,S.selC,k=>k.id,k=>`${k.no} ${k.title}`.trim())||'<option value="">No contracts</option>';
   $('selL').innerHTML=`<option value="">All items</option>`+opts(S.clins.filter(l=>l.con===S.selC),S.selL,l=>l.id,clinLabel);
-  $('review').innerHTML=Array.from({length:S.periods},(_,p)=>`<option value="${p}"${p===r?' selected':''}>${lbl(p)}</option>`).join('');
+  $('review').value=ds(rn);$('hstart').value=S.start||'';$('bsize').value=S.bucket;$('nper').value=BK.length;
   $('vCum').setAttribute('aria-pressed',!per);$('vPer').setAttribute('aria-pressed',per);
-  const cls=p=>p===r?'rv':'';
-  const P=Array.from({length:S.periods},(_,p)=>p);
+  const cls=p=>p===r&&rn>=BK[0].s?'rv':'';
   const dif=a=>per?a.map((v,p)=>v-(p?a[p-1]:0)):a;
-  let html=`<thead><tr><th class="nm">Item / material</th><th>Qty / end</th><th>Lead</th><th>Offset</th>${P.map(p=>`<th class="${cls(p)}">${lbl(p)}</th>`).join('')}</tr></thead><tbody>`;
+  let html=`<thead><tr><th class="nm">Item / material</th><th>Qty / end</th><th>Lead (d)</th><th>Offset (d)</th>${BK.map((b,p)=>`<th class="${cls(p)}" title="${esc(fd(b.s)+(b.e>b.s?' – '+fd(b.e):''))}">${bHead(b)}</th>`).join('')}</tr></thead><tbody>`;
   B.forEach(b=>{
     html+=`<tr class="dl"><td class="nm">Item ${esc(b.l.no)} schedule lines${per?'':' (cumulative)'}</td><td></td><td></td><td></td>${dif(b.C).map((v,p)=>`<td class="${cls(p)}">${fmt(v)}</td>`).join('')}</tr>`;
     b.T.forEach((t,k)=>{const vals=dif(b.R[k]);
-      const cell=(v,p)=>{const a=AL.get(b.l.id+':'+k+':'+p),tip=a?`${STN[a.st]}: ${a.how.join('; ')}`:'No new requirement this period';
+      const cell=(v,p)=>{const a=AL.get(b.l.id+':'+k+':'+p),tip=a?`${STN[a.st]}. ${a.how.join('; ')}`:'No new requirement in this column';
         return `<td class="${v?'':'z'} ${a?'s'+a.st:''} ${cls(p)}" title="${esc(tip)}">${fmt(v)}</td>`};
       html+=`<tr><td class="nm"><span class="ind" style="padding-left:${t.depth*1.1}em"><span class="tw">${t.depth?'└':'■'}</span><span class="pn">${esc(t.pt.pn)}</span> ${esc(t.pt.name||'Unnamed')}</span></td><td class="meta">${fmt(t.q)}</td><td class="meta">${fmt(num(t.pt.lt))}</td><td class="meta">${fmt(t.o)}</td>${vals.map(cell).join('')}</tr>`});
   });
-  if(!B.length)html+=`<tr><td class="nm" colspan="${4+S.periods}">No items on this contract yet. Add one under Contract items.</td></tr>`;
+  if(!B.length)html+=`<tr><td class="nm" colspan="${4+BK.length}">No items on this contract yet. Add one under Contract items.</td></tr>`;
   $('grid').innerHTML=html+'</tbody>';
   // chart: one bar per part, requirements summed over every line item and place it is used, in end-item equivalents
   const agg=new Map();let tot=0;
-  B.forEach(b=>{tot=Math.max(tot,b.C[b.C.length-1]);b.T.forEach((t,k)=>{const g=agg.get(t.pt.id)||{pt:t.pt,depth:t.depth,q:0,need:0,n:0};g.q+=t.q;g.n++;g.need+=b.R[k][r];agg.set(t.pt.id,g)})});
-  const A=[...agg.values()];A.forEach(g=>{g.act=actual(g.pt.id,r);g.eq=g.q/g.n});
+  B.forEach(b=>{tot=Math.max(tot,cumAt(b.L,Infinity));b.T.forEach(t=>{const g=agg.get(t.pt.id)||{pt:t.pt,depth:t.depth,q:0,need:0,n:0};g.q+=t.q;g.n++;g.need+=t.q*cumAt(b.L,rn+t.o);agg.set(t.pt.id,g)})});
+  const A=[...agg.values()];A.forEach(g=>{g.act=actual(g.pt.id,rn);g.eq=g.q/g.n});
   const scale=Math.max(tot,...A.map(g=>g.act/(g.eq||1)),...A.map(g=>g.need/(g.eq||1)),1);
   const behind=[];
   $('chart').innerHTML=A.map(g=>{
@@ -365,16 +407,16 @@ function render(){
     const a=Math.min(100,g.act/q/scale*100),m=Math.min(100,g.need/q/scale*100);
     return `<div class="cr"><span style="padding-left:${g.depth*.8}em">${esc(g.pt.name||'Unnamed')}</span><div class="trk" title="Actual ${fmt(g.act)}, required ${fmt(g.need)}"><div class="fill${bad?' bad':''}" style="width:${a}%"></div><div class="mk" style="left:${m}%"></div></div><span class="gap ${bad?'bad':'ok'}">${fmt(g.act)} / ${fmt(g.need)} <small>(${gap>=0?'+':''}${fmt(gap)})</small></span></div>`;
   }).join('');
-  $('chartSub').textContent=`At ${S.prefix}${r+1}: actual completed vs. required (line of balance) for ${c?c.no:'no contract'}${S.selL?', item '+(S.clins.find(l=>l.id===S.selL)?.no||''):', all items'}. Drawn in end-item equivalents so materials with different quantities per unit compare on one scale.`;
+  $('chartSub').textContent=`On ${when}: actual completed vs. required (line of balance) for ${c?c.no:'no contract'}${S.selL?', item '+(S.clins.find(l=>l.id===S.selL)?.no||''):', all items'}. Drawn in end-item equivalents so materials with different quantities per unit compare on one scale.`;
   behind.sort((a,b)=>b.eq-a.eq);
   const where=c?` on ${esc(c.no)}`:'';
   $('finding').innerHTML=!A.length?'Choose a contract with at least one item to see its line of balance.':
-    behind.length?`At ${lbl(r)}, <b>${behind.length} of ${A.length}</b> ${A.length===1?'material':'materials'}${where} ${behind.length===1?'is':'are'} behind the line. Worst: <b>${esc(behind[0].n)}</b>, ${fmt(-behind[0].gap)} short.`:
-    (A.length===1?`At ${lbl(r)}, <b class="ok">the 1 material</b>${where} is on or ahead of the line of balance.`:`At ${lbl(r)}, <b class="ok">all ${A.length} materials</b>${where} are on or ahead of the line of balance.`);
+    behind.length?`On ${when}, <b>${behind.length} of ${A.length}</b> ${A.length===1?'material':'materials'}${where} ${behind.length===1?'is':'are'} behind the line. Worst: <b>${esc(behind[0].n)}</b>, ${fmt(-behind[0].gap)} short.`:
+    (A.length===1?`On ${when}, <b class="ok">the 1 material</b>${where} is on or ahead of the line of balance.`:`On ${when}, <b class="ok">all ${A.length} materials</b>${where} are on or ahead of the line of balance.`);
   // live computed cells in editors
-  S.parts.forEach(p=>{const e=$('act-'+p.id);if(e)e.textContent=fmt(actual(p.id,r))});
-  if($('actH'))$('actH').textContent='Actual to '+S.prefix+(r+1);
-  S.clins.forEach(l=>{const s=sum(l.deliv),e=$('cs-'+l.id),v=$('cv-'+l.id),t=$('st-'+l.id);
+  S.parts.forEach(p=>{const e=$('act-'+p.id);if(e)e.textContent=fmt(actual(p.id,rn))});
+  if($('actH'))$('actH').textContent='Actual to '+fd(rn,{day:'numeric',month:'short'});
+  S.clins.forEach(l=>{const s=sum(linesOf(l).map(x=>x.qty)),e=$('cs-'+l.id),v=$('cv-'+l.id),t=$('st-'+l.id);
     if(e){e.textContent=fmt(s);e.className='num'+(s!==num(l.qty)?' bad':'')}
     if(v)v.textContent=money(num(l.qty)*num(l.price));
     if(t){t.textContent=fmt(s);t.className='num'+(s!==num(l.qty)?' bad':'')}});
@@ -408,21 +450,26 @@ function renderClins(){
     <td class="num" id="cv-${e}"></td><td class="num" id="cs-${e}"></td>${del('Delete item '+l.no)}</tr>`}).join('')+'</tbody>';
 }
 function renderSched(){
-  $('nper').value=S.periods;$('pfx').value=S.prefix;
-  const c=con(S.selC),L=S.clins.filter(l=>l.con===S.selC);
-  $('schedSub').textContent=c?`Order quantity (WMENG) due by delivery date (EDATU) for each item on ${c.no}. Pick another contract at the top to edit its schedule lines.`:'Add a contract to enter schedule lines.';
-  const P=Array.from({length:S.periods},(_,p)=>p);
-  $('sched').innerHTML=`<thead><tr>${H('Item','POSNR')}${P.map(p=>`<th style="text-align:center">${lbl(p)}</th>`).join('')}${H('Total','WMENG',1)}${H('Order qty','KWMENG',1)}</tr></thead><tbody>`+
-   L.map(l=>`<tr data-id="${esc(l.id)}"><td style="white-space:nowrap">${esc(clinLabel(l))}</td>${P.map(p=>`<td><input type="number" min="0" step="any" id="d-${esc(l.id)}-${p}" data-p="${p}" value="${esc(num(l.deliv[p]))}" style="width:4.6em;text-align:right" aria-label="Item ${esc(l.no)} schedule line ${lbl(p)}"></td>`).join('')}<td class="num" id="st-${esc(l.id)}"></td><td class="num">${fmt(num(l.qty))}</td></tr>`).join('')+'</tbody>';
+  const c=con(S.selC),L=S.clins.filter(l=>l.con===S.selC),pos=new Map(L.map((l,i)=>[l.id,i]));
+  $('schedSub').textContent=c?`Delivery date (EDATU) and order quantity (WMENG) for each schedule line of each item on ${c.no}. Pick another contract at the top to edit its schedule lines.`:'Add a contract to enter schedule lines.';
+  const list=S.lines.filter(x=>pos.has(x.clin)).sort((a,b)=>pos.get(a.clin)-pos.get(b.clin)||String(a.date).localeCompare(b.date)||a.et-b.et);
+  $('sched').innerHTML=`<thead><tr>${H('Item','POSNR')}${H('Schedule line','ETENR')}${H('Delivery date','EDATU')}${H('Order qty','WMENG')}<th></th></tr></thead><tbody>`+
+   list.map(x=>{const e=esc(x.id);return `<tr data-id="${e}">
+    <td><select id="ei-${e}" data-f="clin" aria-label="Item">${opts(L,x.clin,l=>l.id,clinLabel)}</select></td>
+    <td class="num">${esc(String(x.et).padStart(4,'0'))}</td>
+    <td>${inp('ed-'+e,'date',x.date,'date','aria-label="Delivery date"')}</td>
+    <td>${inp('eq-'+e,'qty',x.qty,'number','min="0" aria-label="Order quantity"')}</td>${del('Delete schedule line')}</tr>`}).join('')+
+   (L.length?'':`<tr><td colspan="5" class="note">No items on this contract.</td></tr>`)+'</tbody>'+
+   (L.length?`<tfoot><tr><td colspan="5" class="note">${L.map(l=>{const t=sum(linesOf(l).map(x=>x.qty));return `${esc(l.no)}: <span id="st-${esc(l.id)}" class="num">${fmt(t)}</span> of ${fmt(num(l.qty))} scheduled`}).join(' · ')}</td></tr></tfoot>`:'');
 }
 function renderParts(){
-  $('parts').innerHTML=`<thead><tr>${H('Material','MATNR')}${H('Description','MAKTX')}${H('Proc. type','BESKZ')}${H('Lead time','DZEIT / PLIFZ')}${H('Unrestricted','LABST')}${H('On contract','VBELN / POSNR')}${H('Where used','MAST-MATNR')}<th id="actH" style="text-align:right">Actual</th><th></th></tr></thead><tbody>`+
+  $('parts').innerHTML=`<thead><tr>${H('Material','MATNR')}${H('Description','MAKTX')}${H('Proc. type','BESKZ')}${H('Lead time, days','DZEIT / PLIFZ')}${H('Unrestricted','LABST')}${H('On contract','VBELN / POSNR')}${H('Where used','MAST-MATNR')}<th id="actH" style="text-align:right">Actual</th><th></th></tr></thead><tbody>`+
    partOrder().map(p=>{const e=esc(p.id),used=S.asm.filter(a=>a.child===p.id).map(a=>part(a.parent)?.pn).filter(Boolean),
      on=S.clins.filter(l=>l.part===p.id).map(l=>`${con(l.con)?.no||'?'}/${l.no}`);
     return `<tr data-id="${e}"><td>${inp('pn-'+e,'pn',p.pn,'text','style="width:7.5em;min-width:0" aria-label="Material number"')}</td>
     <td>${inp('n-'+e,'name',p.name,'text','aria-label="Description"')}</td>
     <td><select id="s-${e}" data-f="src" aria-label="Procurement type">${[['Make','E In-house'],['Buy','F External']].map(([v,t])=>`<option value="${v}"${v===p.src?' selected':''}>${t}</option>`).join('')}</select></td>
-    <td>${inp('l-'+e,'lt',p.lt,'number','min="0" aria-label="Lead time in periods"')}</td>
+    <td>${inp('l-'+e,'lt',p.lt,'number','min="0" aria-label="Lead time in days"')}</td>
     <td>${inp('oh-'+e,'onhand',p.onhand??0,'number','min="0" aria-label="Unrestricted stock"')}</td>
     <td class="note" style="margin:0">${on.length?esc(on.join(', ')):'No'}</td>
     <td class="note" style="margin:0">${used.length?esc(used.join(', ')):'Not in a BOM'}</td>
@@ -439,22 +486,22 @@ function renderAsm(){
 }
 function renderOrds(){
   const pos=new Map(partOrder().map((p,k)=>[p.id,k]));
-  const list=[...S.orders].sort((a,b)=>(pos.get(a.part)??1e9)-(pos.get(b.part)??1e9)||(a.prom??1e9)-(b.prom??1e9));
+  const list=[...S.orders].sort((a,b)=>(pos.get(a.part)??1e9)-(pos.get(b.part)??1e9)||(dn(a.prom)??1e9)-(dn(b.prom)??1e9));
   $('ords').innerHTML=`<thead><tr>${H('Order','EBELN / AUFNR')}${H('Material','MATNR')}${H('Quantity','MENGE / PSMNG')}${H('Promise date','EKES-EINDT / AFKO-GLTRS')}<th></th></tr></thead><tbody>`+
    list.map(o=>{const e=esc(o.id);return `<tr data-id="${e}">
     <td>${inp('on-'+e,'no',o.no,'text','style="width:8em;min-width:0" aria-label="Order number"')}</td>
     <td><select id="op-${e}" data-f="part" aria-label="Material">${partOpts(o.part)}</select></td>
     <td>${inp('oq-'+e,'qty',o.qty,'number','min="0" aria-label="Order quantity"')}</td>
-    <td><select id="od-${e}" data-f="prom" aria-label="Promise date"><option value=""${o.prom==null?' selected':''}>No promise date</option>${Array.from({length:S.periods},(_,p)=>`<option value="${p}"${p===o.prom?' selected':''}>${lbl(p)}</option>`).join('')}</select></td>${del('Delete order '+o.no)}</tr>`}).join('')+'</tbody>';
+    <td>${inp('od-'+e,'prom',o.prom||'','date','aria-label="Promise date, blank for none"')}${o.prom?'':'<span class="note" style="margin-left:8px">None</span>'}</td>${del('Delete order '+o.no)}</tr>`}).join('')+'</tbody>';
 }
 function renderTx(){
   const pl=planned(),f=$('txf').value||'plan';
-  const list=S.txns.filter(x=>f==='all'||(f==='plan'?pl.has(x.part):x.part===f)).sort((a,b)=>a.per-b.per||a.id.localeCompare(b.id,undefined,{numeric:true}));
+  const list=S.txns.filter(x=>f==='all'||(f==='plan'?pl.has(x.part):x.part===f)).sort((a,b)=>String(a.date).localeCompare(b.date)||a.id.localeCompare(b.id,undefined,{numeric:true}));
   $('txf').innerHTML=`<option value="plan"${f==='plan'?' selected':''}>Materials on selected items</option><option value="all"${f==='all'?' selected':''}>All materials</option>`+partOpts(f,null,pl);
   $('txc').textContent=`${list.length} of ${S.txns.length} material documents`;
   $('txns').innerHTML=`<thead><tr>${H('Posting date','BUDAT')}${H('Material','MATNR')}${H('Movement type','BWART')}${H('Quantity','MENGE')}${H('Reference','EBELN / AUFNR / VBELN')}<th></th></tr></thead><tbody>`+
    list.map(x=>{const e=esc(x.id);return `<tr data-id="${e}">
-    <td><select id="tp-${e}" data-f="per" aria-label="Posting date">${Array.from({length:S.periods},(_,p)=>`<option value="${p}"${p===x.per?' selected':''}>${lbl(p)}</option>`).join('')}</select></td>
+    <td>${inp('tp-'+e,'date',x.date,'date','aria-label="Posting date"')}</td>
     <td><select id="ti-${e}" data-f="part" aria-label="Material">${partOpts(x.part)}</select></td>
     <td><select id="tk-${e}" data-f="kind" aria-label="Movement type">${[['Completion','101 GR for production order'],['Receipt','101 GR for purchase order'],['Shipment','601 GI for delivery'],['Scrap','551 Scrapping']].map(([v,t])=>`<option value="${v}"${v===x.kind?' selected':''}>${t}</option>`).join('')}</select></td>
     <td>${inp('tq-'+e,'qty',x.qty,'number','aria-label="Quantity"')}</td>
@@ -467,15 +514,19 @@ function keep(fn){const a=document.activeElement,id=a?.id,pos=a?.selectionStart;
 // generic table editing: text/number inputs update on input, selects on change
 function bind(tbl,coll,onText,onChange,numF){
   const row=e=>{const tr=e.target.closest('tr');return tr&&S[coll].find(x=>x.id===tr.dataset.id)};
-  $(tbl).addEventListener('input',e=>{const f=e.target.dataset.f,o=row(e);if(!f||!o||e.target.tagName==='SELECT')return;push();o[f]=numF.includes(f)?num(e.target.value):e.target.value;onText(f)});
-  $(tbl).addEventListener('change',e=>{const f=e.target.dataset.f,o=row(e);if(!f||!o||e.target.tagName!=='SELECT')return;push(true);const v=e.target.value;o[f]=f==='per'?+v:f==='prom'?(v===''?null:+v):v;onChange(f)});
+  $(tbl).addEventListener('input',e=>{const f=e.target.dataset.f,o=row(e);if(!f||!o||e.target.tagName==='SELECT')return;push();const v=e.target.value;o[f]=numF.includes(f)?num(v):f==='prom'?(v||null):v;onText(f)});
+  $(tbl).addEventListener('change',e=>{const f=e.target.dataset.f,o=row(e);if(!f||!o||e.target.tagName!=='SELECT')return;push(true);o[f]=e.target.value;onChange(f,o)});
 }
 bind('cons','contracts',()=>{keep(()=>{renderClins();renderParts()});render()},all,[]);
 bind('clins','clins',f=>{if(f==='no')keep(()=>{renderSched();renderParts()});render()},all,['qty','price']);
 bind('parts','parts',f=>{if(f==='name'||f==='pn')keep(()=>{renderParts();renderClins();renderAsm();renderTx();renderOrds()});render()},all,['lt','onhand']);
 bind('asm','asm',()=>render(),all,['qty']);
 bind('ords','orders',()=>render(),all,['qty']);
+$('ords').addEventListener('change',e=>{if(e.target.dataset.f==='prom')renderOrds()});
+bind('sched','lines',()=>render(),(f,o)=>{if(f==='clin')o.et=S.lines.filter(x=>x.clin===o.clin&&x!==o).reduce((m,x)=>Math.max(m,x.et||0),0)+1;renderSched();render()},['qty']);
+$('sched').addEventListener('change',e=>{if(e.target.dataset.f==='date')renderSched()});
 bind('txns','txns',()=>render(),()=>{render()},['qty']);
+$('txns').addEventListener('change',e=>{if(e.target.dataset.f==='date')renderTx()});
 const delRow=(tbl,fn)=>$(tbl).addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;push(true);fn(e.target.closest('tr').dataset.id);all()});
 delRow('cons',id=>{S.contracts=S.contracts.filter(k=>k.id!==id);S.clins=S.clins.filter(l=>l.con!==id)});
 delRow('clins',id=>{S.clins=S.clins.filter(l=>l.id!==id)});
@@ -483,15 +534,20 @@ delRow('parts',id=>{S.parts=S.parts.filter(p=>p.id!==id);S.asm=S.asm.filter(a=>a
 delRow('ords',id=>{S.orders=S.orders.filter(o=>o.id!==id)});
 delRow('asm',id=>{S.asm=S.asm.filter(a=>a.id!==id)});
 delRow('txns',id=>{S.txns=S.txns.filter(x=>x.id!==id)});
-$('sched').addEventListener('input',e=>{const p=e.target.dataset.p,l=S.clins.find(x=>x.id===e.target.closest('tr')?.dataset.id);if(p==null||!l)return;push();l.deliv[+p]=num(e.target.value);render()});
+delRow('sched',id=>{S.lines=S.lines.filter(x=>x.id!==id)});
+const nextEt=c=>S.lines.filter(x=>x.clin===c).reduce((m,x)=>Math.max(m,x.et||0),0)+1;
+$('addline').onclick=()=>{
+  const l=S.clins.find(x=>x.id===S.selL)||S.clins.find(x=>x.con===S.selC);if(!l)return;push(true);
+  const last=linesOf(l).map(x=>dn(x.date)).sort((a,b)=>b-a)[0],step=S.bucket==='day'?1:S.bucket==='month'?30:7;
+  const id=uid('e');S.lines.push({id,clin:l.id,et:nextEt(l.id),date:ds(last!=null?last+step:rvN()),qty:1});renderSched();render();$('eq-'+id)?.select()};
 
 $('addcon').onclick=()=>{push(true);const id=uid('k');S.contracts.push({id,no:String(40000900+S.contracts.length+1),title:'New contract',kunnr:'',cust:''});S.selC=id;S.selL='';all();$('kn-'+id)?.select()};
 $('addclin').onclick=()=>{
   if(!S.contracts.length||!S.parts.length)return;push(true);
   const id=uid('l'),L=S.clins.filter(l=>l.con===S.selC),no=String(Math.floor(L.reduce((m,l)=>Math.max(m,parseInt(l.no,10)||0),0)/10)*10+10).padStart(6,'0');
   const top=S.parts.find(p=>!S.asm.some(a=>a.child===p.id))||S.parts[0];
-  S.clins.push({id,con:S.selC||S.contracts[0].id,no,part:top.id,qty:0,price:0,deliv:Array(S.periods).fill(0)});all();$('lp-'+id)?.focus()};
-$('addpart').onclick=()=>{push(true);const id=uid('p');S.parts.push({id,pn:'NEW-'+(S.parts.length+1),name:'New material',src:'Make',lt:1,onhand:0});all();$('n-'+id)?.select()};
+  S.clins.push({id,con:S.selC||S.contracts[0].id,no,part:top.id,qty:0,price:0});all();$('lp-'+id)?.focus()};
+$('addpart').onclick=()=>{push(true);const id=uid('p');S.parts.push({id,pn:'NEW-'+(S.parts.length+1),name:'New material',src:'Make',lt:7,onhand:0});all();$('n-'+id)?.select()};
 $('addasm').onclick=()=>{
   const p=S.clins.find(l=>l.con===S.selC)?part(S.clins.find(l=>l.con===S.selC).part):S.parts[0];if(!p)return;
   const bad=ancestors(p.id),c=S.parts.find(i=>!bad.has(i.id)&&!S.asm.some(a=>a.parent===p.id&&a.child===i.id))||S.parts.find(i=>!bad.has(i.id));
@@ -500,17 +556,17 @@ $('addtx').onclick=()=>{
   if(!S.parts.length)return;const pl=[...planned()],f=$('txf').value;
   const pt=part(f)||part(pl[0])||S.parts[0];push(true);const id=uid('t');
   const ship=S.clins.some(l=>l.part===pt.id)&&!S.asm.some(a=>a.child===pt.id);
-  S.txns.push({id,per:rv(),part:pt.id,kind:ship?'Shipment':pt.src==='Buy'?'Receipt':'Completion',qty:1,ref:''});renderTx();render();$('tq-'+id)?.select()};
+  S.txns.push({id,date:ds(rvN()),part:pt.id,kind:ship?'Shipment':pt.src==='Buy'?'Receipt':'Completion',qty:1,ref:''});renderTx();render();$('tq-'+id)?.select()};
 $('txf').onchange=renderTx;
 $('addord').onclick=()=>{
   if(!S.parts.length)return;const pt=part([...planned()][0])||S.parts[0];push(true);const id=uid('o');
-  S.orders.push({id,no:pt.src==='Buy'?String(4500009000+S.orders.length+1):String(1000900+S.orders.length+1),part:pt.id,qty:10,prom:rv()});all();$('op-'+id)?.focus()};
-$('nper').addEventListener('change',e=>{push(true);S.periods=Math.max(1,Math.min(60,Math.round(num(e.target.value,1))));
-  S.clins.forEach(l=>{l.deliv=Array.from({length:S.periods},(_,p)=>num(l.deliv[p]))});S.txns.forEach(x=>x.per=Math.min(x.per,S.periods-1));S.orders.forEach(o=>{if(o.prom!=null)o.prom=Math.min(o.prom,S.periods-1)});all()});
-$('pfx').addEventListener('input',e=>{push();S.prefix=e.target.value;keep(()=>{renderSched();renderTx();renderOrds()});render()});
+  S.orders.push({id,no:pt.src==='Buy'?String(4500009000+S.orders.length+1):String(1000900+S.orders.length+1),part:pt.id,qty:10,prom:ds(rvN())});all();$('op-'+id)?.focus()};
+$('nper').addEventListener('change',e=>{push(true);S.periods=Math.max(1,Math.min(120,Math.round(num(e.target.value,12))));render()});
+$('hstart').addEventListener('change',e=>{if(!dn(e.target.value))return;push(true);S.start=e.target.value;render()});
+$('bsize').addEventListener('change',e=>{push(true);S.bucket=e.target.value;render()});
 $('selC').onchange=e=>{S.selC=e.target.value;S.selL='';renderSched();renderTx();render()};
 $('selL').onchange=e=>{S.selL=e.target.value;renderTx();render()};
-$('review').onchange=e=>{push(true);S.review=+e.target.value;render()};
+$('review').onchange=e=>{if(!dn(e.target.value))return;push(true);S.review=e.target.value;render()};
 $('vCum').onclick=()=>{S.view='cum';render()};
 $('vPer').onclick=()=>{S.view='per';render()};
 $('undo').onclick=()=>{const s=hist.pop();if(s){S=JSON.parse(s);all();document.querySelectorAll('.io-st').forEach(e=>{e.textContent='';e.className='io-st'})}};
@@ -518,8 +574,8 @@ $('reset').onclick=()=>{push(true);S=structuredClone(SAMPLE);all()};
 $('copy').onclick=async()=>{
   const per=S.view==='per',q=v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const dif=a=>per?a.map((v,p)=>v-(p?a[p-1]:0)):a,c=con(S.selC);
-  const lines=[['VBELN','POSNR','MATNR','MAKTX','Qty per end','Lead time','Offset',...Array.from({length:S.periods},(_,p)=>S.prefix+(p+1))].map(q).join(',')];
-  blocks().forEach(b=>{
+  const BK=buckets(),lines=[['VBELN','POSNR','MATNR','MAKTX','Qty per end','Lead time days','Offset days',...BK.map(bText)].map(q).join(',')];
+  blocks(BK).forEach(b=>{
     lines.push([c?.no,b.l.no,'','Schedule lines'+(per?'':' (cumulative)'),'','','',...dif(b.C)].map(q).join(','));
     b.T.forEach((t,k)=>lines.push([c?.no,b.l.no,t.pt.pn,'  '.repeat(t.depth)+t.pt.name,t.q,num(t.pt.lt),t.o,...dif(b.R[k]).map(fmt)].map(q).join(',')));
   });
@@ -538,9 +594,15 @@ function pnum(v,d=0){ // accepts 1,234.5  1.234,5  and SAP trailing minus 5-
   else if(c>-1)t=/,\d{3}$/.test(t)&&!/,\d{1,2}$/.test(t)?t.replace(/,/g,''):t.replace(',','.');
   const n=parseFloat(t);return isFinite(n)?(neg?-n:n):d;
 }
-function pper(v){ // period from "3", "Wk 3", "W3"; blank -> null
-  const m=String(v??'').match(/\d+/);if(!m)return null;
-  return Math.max(0,Math.min(S.periods-1,parseInt(m[0],10)-1));
+function pdate(v){ // YYYY-MM-DD, YYYYMMDD, DD.MM.YYYY, MM/DD/YYYY (DD/MM when the first part is over 12); blank -> null
+  const t=String(v??'').trim();let x,y,m,d;if(!t)return null;
+  if(x=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t))[,y,m,d]=x;
+  else if(x=/^(\d{4})(\d{2})(\d{2})$/.exec(t))[,y,m,d]=x;
+  else if(x=/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/.exec(t))[,d,m,y]=x;
+  else if(x=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(t)){[,m,d,y]=x;if(+m>12)[m,d]=[d,m]}
+  else return null;
+  y=+y;if(y<100)y+=2000;m=+m;d=+d;if(m<1||m>12||d<1||d>31)return null;
+  return ds(Date.UTC(y,m-1,d)/DAY);
 }
 function parseDelimited(txt){
   txt=txt.replace(/^\uFEFF/,'');
@@ -590,15 +652,22 @@ const IO={
       const pt=findPart(r.MATNR);if(!pt)return t.skip(`material ${r.MATNR||'(blank)'} not found`);
       if(!r.POSNR)return t.skip('no POSNR');
       let l=S.clins.find(x=>x.con===k.id&&nz(x.no)===nz(r.POSNR));
-      if(!l){l={id:uid('l'),con:k.id,no:posnr(r.POSNR),part:pt.id,qty:0,price:0,deliv:Array(S.periods).fill(0)};S.clins.push(l);t.add++}else t.upd++;
+      if(!l){l={id:uid('l'),con:k.id,no:posnr(r.POSNR),part:pt.id,qty:0,price:0};S.clins.push(l);t.add++}else t.upd++;
       l.part=pt.id;if('KWMENG' in r)l.qty=pnum(r.KWMENG);if('NETPR' in r)l.price=pnum(r.NETPR)})}},
-  sched:{label:'schedule lines',cols:'VBELN, POSNR, EDATU (period number or label, e.g. 3 or Wk 3), WMENG',cascade:'on every contract (quantities set to 0)',
-    purge(){S.clins.forEach(l=>l.deliv=Array(S.periods).fill(0))},
+  sched:{label:'schedule lines',cols:'VBELN, POSNR, ETENR (optional), EDATU (date), WMENG',cascade:'on every contract',
+    purge(){S.lines=[]},
     load(R,t){const seen=new Set();R.forEach(r=>{const l=findItem(r.VBELN,r.POSNR);if(!l)return t.skip(`item ${r.VBELN||'?'}/${r.POSNR||'?'} not found`);
-      const p=pper(r.EDATU);if(p==null)return t.skip('no EDATU period');
-      const key=l.id+':'+p;if(!seen.has(key)){seen.add(key);l.deliv[p]=0;t.upd++}
-      l.deliv[p]+=pnum(r.WMENG)})}},
-  parts:{label:'materials',cols:'MATNR (required), MAKTX, BESKZ (E or F), DZEIT or PLIFZ (periods), LABST',cascade:'and every item, BOM, order and material document that uses them',
+      const date=pdate(r.EDATU);if(!date)return t.skip(`EDATU "${r.EDATU||''}" is not a date`);
+      const q=pnum(r.WMENG);
+      if(r.ETENR){const et=parseInt(r.ETENR,10)||nextEt(l.id);let x=S.lines.find(y=>y.clin===l.id&&y.et===et);
+        if(!x){x={id:uid('e'),clin:l.id,et,date,qty:0};S.lines.push(x);t.add++}else t.upd++;
+        x.date=date;x.qty=q;return}
+      // no ETENR: one line per item and date; lines on the same date in the file add up
+      const key=l.id+':'+date;let x=S.lines.find(y=>y.clin===l.id&&y.date===date);
+      if(!x){x={id:uid('e'),clin:l.id,et:nextEt(l.id),date,qty:0};S.lines.push(x);t.add++;seen.add(key)}
+      else if(!seen.has(key)){x.qty=0;seen.add(key);t.upd++}
+      x.qty+=q})}},
+  parts:{label:'materials',cols:'MATNR (required), MAKTX, BESKZ (E or F), DZEIT or PLIFZ (days), LABST',cascade:'and every item, BOM, order and material document that uses them',
     purge(){S.parts=[];S.asm=[];S.orders=[];S.txns=[];S.clins=[]},
     load(R,t){R.forEach(r=>{if(!r.MATNR)return t.skip('no MATNR');let p=findPart(r.MATNR);
       if(!p){p={id:uid('p'),pn:r.MATNR,name:'',src:'Make',lt:0,onhand:0};S.parts.push(p);t.add++}else t.upd++;
@@ -606,14 +675,14 @@ const IO={
       if('BESKZ' in r&&r.BESKZ)p.src=/^F/i.test(r.BESKZ)?'Buy':'Make';
       const lt=p.src==='Buy'?(r.PLIFZ||r.DZEIT):(r.DZEIT||r.PLIFZ);if(lt)p.lt=pnum(lt);
       if('LABST' in r)p.onhand=pnum(r.LABST)})}},
-  ords:{label:'orders',cols:'EBELN (+ EBELP) or AUFNR, MATNR, MENGE or PSMNG, EINDT or GLTRS (period, blank = no promise date)',cascade:'',
+  ords:{label:'orders',cols:'EBELN (+ EBELP) or AUFNR, MATNR, MENGE or PSMNG, EINDT or GLTRS (date, blank = no promise date)',cascade:'',
     purge(){S.orders=[]},
     load(R,t){R.forEach(r=>{const no=r.EBELN?(r.EBELP?`${r.EBELN}/${r.EBELP}`:r.EBELN):r.AUFNR;if(!no)return t.skip('no EBELN or AUFNR');
       const pt=findPart(r.MATNR);if(!pt)return t.skip(`material ${r.MATNR||'(blank)'} not found`);
       let o=S.orders.find(x=>nz(x.no)===nz(no));
       if(!o){o={id:uid('o'),no,part:pt.id,qty:0,prom:null};S.orders.push(o);t.add++}else t.upd++;
       o.part=pt.id;o.qty=pnum(r.MENGE||r.PSMNG,o.qty);
-      if('EINDT' in r||'GLTRS' in r)o.prom=pper(r.EINDT||r.GLTRS)})}},
+      if('EINDT' in r||'GLTRS' in r)o.prom=pdate(r.EINDT||r.GLTRS)})}},
   asm:{label:'BOM items',cols:'MATNR (header, or MAST-MATNR), IDNRK, MENGE',cascade:'',
     purge(){S.asm=[]},
     load(R,t){R.forEach(r=>{const h=findPart(r.MATNR),c=findPart(r.IDNRK);
@@ -622,27 +691,27 @@ const IO={
       let a=S.asm.find(x=>x.parent===h.id&&x.child===c.id);
       if(!a){a={id:uid('b'),parent:h.id,child:c.id,qty:1};S.asm.push(a);t.add++}else t.upd++;
       if('MENGE' in r)a.qty=pnum(r.MENGE,1)})}},
-  txns:{label:'material documents',cols:'BUDAT (period), MATNR, BWART (101, 102, 551, 552, 601, 602), MENGE, EBELN / AUFNR / VBELN / XBLNR',cascade:'',
+  txns:{label:'material documents',cols:'BUDAT (date), MATNR, BWART (101, 102, 551, 552, 601, 602), MENGE, EBELN / AUFNR / VBELN / XBLNR',cascade:'',
     purge(){S.txns=[]},
     load(R,t){R.forEach(r=>{const pt=findPart(r.MATNR);if(!pt)return t.skip(`material ${r.MATNR||'(blank)'} not found`);
-      const p=pper(r.BUDAT);if(p==null)return t.skip('no BUDAT period');
+      const date=pdate(r.BUDAT);if(!date)return t.skip(`BUDAT "${r.BUDAT||''}" is not a date`);
       const k=kindFor(r,pt);if(!k)return t.skip(`movement type ${r.BWART||'(blank)'} not used`);
-      S.txns.push({id:uid('t'),per:p,part:pt.id,kind:k[0],qty:k[1]*Math.abs(pnum(r.MENGE)),ref:r.EBELN||r.AUFNR||r.VBELN||r.XBLNR||'',mblnr:r.MBLNR||''});t.add++})}}
+      S.txns.push({id:uid('t'),date,part:pt.id,kind:k[0],qty:k[1]*Math.abs(pnum(r.MENGE)),ref:r.EBELN||r.AUFNR||r.VBELN||r.XBLNR||'',mblnr:r.MBLNR||''});t.add++})}}
 };
 // export: same headers the upload reads, so a copied table can be uploaded again unchanged
 const csvCell=v=>{v=String(v??'');return /[",\n\t;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const conNo=id=>con(id)?.no||'',pn=id=>part(id)?.pn||'',per1=p=>p==null?'':S.prefix+(p+1);
+const conNo=id=>con(id)?.no||'',pn=id=>part(id)?.pn||'',clinOf=id=>S.clins.find(l=>l.id===id);
 const EX={
   cons:()=>[['VBELN','KTEXT','KUNNR','NAME1','NETWR'],...S.contracts.map(k=>[k.no,k.title,k.kunnr||'',k.cust,fmt(S.clins.filter(l=>l.con===k.id).reduce((t,l)=>t+num(l.qty)*num(l.price),0))])],
   clins:()=>[['VBELN','POSNR','MATNR','KWMENG','NETPR','NETWR'],...S.clins.map(l=>[conNo(l.con),l.no,pn(l.part),num(l.qty),num(l.price),fmt(num(l.qty)*num(l.price))])],
-  sched:()=>[['VBELN','POSNR','EDATU','WMENG'],...S.clins.flatMap(l=>l.deliv.map((q,p)=>[conNo(l.con),l.no,per1(p),num(q)]).filter(r=>r[3]))],
+  sched:()=>[['VBELN','POSNR','ETENR','EDATU','WMENG'],...S.lines.filter(x=>clinOf(x.clin)).map(x=>{const l=clinOf(x.clin);return [conNo(l.con),l.no,String(x.et).padStart(4,'0'),x.date,num(x.qty)]})],
   parts:()=>[['MATNR','MAKTX','BESKZ','DZEIT','PLIFZ','LABST'],...S.parts.map(p=>[p.pn,p.name,p.src==='Buy'?'F':'E',p.src==='Buy'?'':num(p.lt),p.src==='Buy'?num(p.lt):'',num(p.onhand)])],
   ords:()=>[['EBELN','EBELP','AUFNR','MATNR','MENGE','EINDT','GLTRS'],...S.orders.map(o=>{const po=part(o.part)?.src==='Buy',[a,b='']=String(o.no).split('/');
-    return po?[a,b,'',pn(o.part),num(o.qty),per1(o.prom),'']:['','',o.no,pn(o.part),num(o.qty),'',per1(o.prom)]})],
+    return po?[a,b,'',pn(o.part),num(o.qty),o.prom||'','']:['','',o.no,pn(o.part),num(o.qty),'',o.prom||'']})],
   asm:()=>[['MAST-MATNR','IDNRK','MENGE'],...S.asm.map(a=>[pn(a.parent),pn(a.child),num(a.qty)])],
-  txns:()=>[['MBLNR','BUDAT','MATNR','BWART','MENGE','EBELN','AUFNR','VBELN'],...[...S.txns].sort((a,b)=>a.per-b.per).map(x=>{const q=num(x.qty),neg=q<0,
+  txns:()=>[['MBLNR','BUDAT','MATNR','BWART','MENGE','EBELN','AUFNR','VBELN'],...[...S.txns].sort((a,b)=>String(a.date).localeCompare(b.date)).map(x=>{const q=num(x.qty),neg=q<0,
     bw={Completion:neg?'102':'101',Receipt:neg?'102':'101',Shipment:neg?'602':'601',Scrap:neg?'552':'551'}[x.kind]||'';
-    return [x.mblnr||'',per1(x.per),pn(x.part),bw,Math.abs(q),x.kind==='Receipt'?x.ref:'',x.kind==='Completion'?x.ref:'',x.kind==='Shipment'?x.ref:'']})]
+    return [x.mblnr||'',x.date,pn(x.part),bw,Math.abs(q),x.kind==='Receipt'?x.ref:'',x.kind==='Completion'?x.ref:'',x.kind==='Shipment'?x.ref:'']})]
 };
 const hostBar=k=>k==='sched'?$('bar-sched'):$({cons:'addcon',clins:'addclin',parts:'addpart',ords:'addord',asm:'addasm',txns:'addtx'}[k]).parentElement;
 Object.entries(IO).forEach(([k,c])=>{
