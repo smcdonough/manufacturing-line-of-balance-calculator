@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Line of balance</title>
-<meta name="claude:search" content="A manufacturing line of balance (LOB) calculator using SAP table and field names. Enter contracts (VBAK), items (VBAP) with schedule lines (VBEP), materials (MARA/MARC/MARD), bills of material (MAST/STPO), purchase and production orders and material documents (MSEG/MATDOC), and the page computes the cumulative quantity of each contracted material and its components needed by each period. Results show as a grid with the assembly down the left and time periods across, with each cell colored by whether it is filled from stock, an on-time order, a late order, an order with no promise date or nothing, plus a progress chart.">
+<meta name="claude:search" content="A manufacturing line of balance (LOB) calculator using SAP table and field names. Enter contracts (VBAK), items (VBAP) with schedule lines (VBEP), materials (MARA/MARC/MARD), bills of material (MAST/STPO), purchase and production orders and material documents (MSEG/MATDOC), and the page computes the cumulative quantity of each contracted material and its components needed by each period. Results show as a grid with the assembly down the left and time periods across, with each cell colored by whether it is filled from stock, an on-time order, a late order, an order with no promise date or nothing, plus a progress chart. Each table can be loaded from an uploaded CSV or Excel file and purged.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -80,6 +80,12 @@ table.ed select{max-width:14em}
 .sap{font:500 11px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);margin-left:4px;letter-spacing:0}
 h2 .sap{font-size:13px;margin-left:8px}
 #sapref td,#sapref th{padding:6px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top;font-size:14px}
+.io-st{font-size:14px;color:var(--mute);align-self:center}
+.io-st.err{color:var(--red)}
+button.warn{border-color:var(--red);color:var(--red)}
+button.warn.armed{background:var(--red);color:var(--bg)}
+.cols{font-size:13px;color:var(--mute);margin-top:-4px}
+.cols code{font:12px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .num.bad{color:var(--red);font-weight:600}
 .x{border:0;background:none;color:var(--mute);padding:0 10px}
@@ -112,7 +118,7 @@ h2 .sap{font-size:13px;margin-left:8px}
 
 <div class="key" style="margin:0 0 8px"><span><i class="c0"></i>Filled from stock</span><span><i class="c1"></i>Filled by an order promised in time</span><span><i class="c2"></i>Filled by an order promised late</span><span><i class="c3"></i>Order has no promise date</span><span><i class="c4"></i>No supply: no stock or order</span></div>
 <div class="scroll"><table id="grid"></table></div>
-<p class="note">Only materials on contract items (VBAP), and the components in their bills of material (STPO), are planned. Lead time (MARC-DZEIT / PLIFZ) = periods a material must be complete before its parent. Offset = cumulative lead time back from delivery. Requirements beyond the last period hold at the item total. Each cell is colored by how that period's requirement is filled: stock first, then purchase and production orders in promise-date order, across every contract. Hover a cell for the breakdown. Sample data, edit the tables below.</p>
+<p class="note">Only materials on contract items (VBAP), and the components in their bills of material (STPO), are planned. Lead time (MARC-DZEIT / PLIFZ) = periods a material must be complete before its parent. Offset = cumulative lead time back from delivery. Requirements beyond the last period hold at the item total. Each cell is colored by how that period's requirement is filled: stock first, then purchase and production orders in promise-date order, across every contract. Hover a cell for the breakdown. Sample data: edit, upload or purge the tables below.</p>
 <textarea id="csvbox" readonly aria-label="CSV export"></textarea>
 
 <section>
@@ -143,6 +149,7 @@ h2 .sap{font-size:13px;margin-left:8px}
       <label for="pfx">Period label<input id="pfx" type="text" style="width:7em"></label>
     </div>
     <div class="scroll"><table id="sched" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px" id="bar-sched"></div>
   </div>
   <div>
     <h2>Materials<span class="sap">MARA · MAKT · MARC · MARD</span></h2>
@@ -505,7 +512,7 @@ $('selL').onchange=e=>{S.selL=e.target.value;renderTx();render()};
 $('review').onchange=e=>{push(true);S.review=+e.target.value;render()};
 $('vCum').onclick=()=>{S.view='cum';render()};
 $('vPer').onclick=()=>{S.view='per';render()};
-$('undo').onclick=()=>{const s=hist.pop();if(s){S=JSON.parse(s);all()}};
+$('undo').onclick=()=>{const s=hist.pop();if(s){S=JSON.parse(s);all();document.querySelectorAll('.io-st').forEach(e=>{e.textContent='';e.className='io-st'})}};
 $('reset').onclick=()=>{push(true);S=structuredClone(SAMPLE);all()};
 $('copy').onclick=async()=>{
   const per=S.view==='per',q=v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -519,6 +526,133 @@ $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy CSV',1500);bx.style.display='none'}
   catch(e){bx.style.display='block';bx.select()}
 };
+
+// ---------- file upload and purge, per table ----------
+const nz=v=>{v=String(v??'').trim();return /^\d+$/.test(v)?v.replace(/^0+(?=\d)/,''):v.toUpperCase()}; // SAP keys: ignore leading zeros and case
+function pnum(v,d=0){ // accepts 1,234.5  1.234,5  and SAP trailing minus 5-
+  let t=String(v??'').trim().replace(/\s/g,'');if(!t)return d;
+  let neg=false;if(/-$/.test(t)){neg=true;t=t.slice(0,-1)}
+  const c=t.lastIndexOf(','),dt=t.lastIndexOf('.');
+  if(c>-1&&dt>-1)t=c>dt?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+  else if(c>-1)t=/,\d{3}$/.test(t)&&!/,\d{1,2}$/.test(t)?t.replace(/,/g,''):t.replace(',','.');
+  const n=parseFloat(t);return isFinite(n)?(neg?-n:n):d;
+}
+function pper(v){ // period from "3", "Wk 3", "W3"; blank -> null
+  const m=String(v??'').match(/\d+/);if(!m)return null;
+  return Math.max(0,Math.min(S.periods-1,parseInt(m[0],10)-1));
+}
+function parseDelimited(txt){
+  txt=txt.replace(/^\uFEFF/,'');
+  const first=txt.split(/\r?\n/).find(l=>l.trim())||'';
+  const d=['\t',';',','].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<txt.length;i++){const ch=txt[i];
+    if(q){if(ch==='"'){if(txt[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===d){row.push(cur);cur=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&txt[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}
+    else cur+=ch}
+  if(cur||row.length){row.push(cur);rows.push(row)}
+  return rows.filter(r=>r.some(c=>String(c).trim()));
+}
+let xlsxP=null;
+const loadXLSX=()=>xlsxP||(xlsxP=new Promise((res,rej)=>{if(window.XLSX)return res();const sc=document.createElement('script');
+  sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=()=>{xlsxP=null;rej(new Error('Could not load the Excel reader. Save the sheet as CSV and upload that instead.'))};document.head.appendChild(sc)}));
+async function readFile(f){
+  let rows;
+  if(/\.xlsx?$/i.test(f.name)){await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}
+  else rows=parseDelimited(await f.text());
+  if(rows.length<2)throw new Error('The file has no data rows under a header row.');
+  const head=rows[0].map(h=>String(h).trim().toUpperCase().replace(/^[A-Z0-9_]+-/,''));
+  return rows.slice(1).map(r=>{const o={};head.forEach((h,i)=>{if(h&&!(h in o&&String(o[h]).trim()))o[h]=String(r[i]??'').trim()});return o});
+}
+const has=(rows,...k)=>k.some(x=>rows.some(r=>x in r));
+const findPart=m=>S.parts.find(p=>nz(p.pn)===nz(m));
+const findCon=v=>S.contracts.find(k=>nz(k.no)===nz(v));
+const posnr=v=>{const t=String(v??'').trim();return /^\d+$/.test(t)?t.padStart(6,'0'):t};
+const findItem=(v,po)=>{const k=findCon(v);return k&&S.clins.find(l=>l.con===k.id&&nz(l.no)===nz(po))};
+const kindFor=(r,pt)=>{const b=String(r.BWART||'').trim();
+  if(b==='551'||b==='552')return ['Scrap',b==='552'?-1:1];
+  if(b==='601'||b==='602')return ['Shipment',b==='602'?-1:1];
+  if(b==='101'||b==='102'){const k=r.AUFNR?'Completion':r.EBELN?'Receipt':pt.src==='Buy'?'Receipt':'Completion';return [k,b==='102'?-1:1]}
+  return null};
+// each table: columns it reads, what purge removes, and how upload rows merge in (update on key match, else add)
+const IO={
+  cons:{label:'contracts',cols:'VBELN (required), KTEXT, KUNNR, NAME1',cascade:'and all their items',
+    purge(){S.contracts=[];S.clins=[]},
+    load(R,t){R.forEach(r=>{if(!r.VBELN)return t.skip('no VBELN');let k=findCon(r.VBELN);
+      if(!k){k={id:uid('k'),no:r.VBELN,title:'',kunnr:'',cust:''};S.contracts.push(k);t.add++}else t.upd++;
+      if('KTEXT' in r)k.title=r.KTEXT;if('KUNNR' in r)k.kunnr=r.KUNNR;if('NAME1' in r)k.cust=r.NAME1})}},
+  clins:{label:'items',cols:'VBELN, POSNR, MATNR (required), KWMENG, NETPR',cascade:'and their schedule lines',
+    purge(){S.clins=[]},
+    load(R,t){R.forEach(r=>{const k=findCon(r.VBELN);if(!k)return t.skip(`contract ${r.VBELN||'(blank)'} not found`);
+      const pt=findPart(r.MATNR);if(!pt)return t.skip(`material ${r.MATNR||'(blank)'} not found`);
+      if(!r.POSNR)return t.skip('no POSNR');
+      let l=S.clins.find(x=>x.con===k.id&&nz(x.no)===nz(r.POSNR));
+      if(!l){l={id:uid('l'),con:k.id,no:posnr(r.POSNR),part:pt.id,qty:0,price:0,deliv:Array(S.periods).fill(0)};S.clins.push(l);t.add++}else t.upd++;
+      l.part=pt.id;if('KWMENG' in r)l.qty=pnum(r.KWMENG);if('NETPR' in r)l.price=pnum(r.NETPR)})}},
+  sched:{label:'schedule lines',cols:'VBELN, POSNR, EDATU (period number or label, e.g. 3 or Wk 3), WMENG',cascade:'on every contract (quantities set to 0)',
+    purge(){S.clins.forEach(l=>l.deliv=Array(S.periods).fill(0))},
+    load(R,t){const seen=new Set();R.forEach(r=>{const l=findItem(r.VBELN,r.POSNR);if(!l)return t.skip(`item ${r.VBELN||'?'}/${r.POSNR||'?'} not found`);
+      const p=pper(r.EDATU);if(p==null)return t.skip('no EDATU period');
+      const key=l.id+':'+p;if(!seen.has(key)){seen.add(key);l.deliv[p]=0;t.upd++}
+      l.deliv[p]+=pnum(r.WMENG)})}},
+  parts:{label:'materials',cols:'MATNR (required), MAKTX, BESKZ (E or F), DZEIT or PLIFZ (periods), LABST',cascade:'and every item, BOM, order and material document that uses them',
+    purge(){S.parts=[];S.asm=[];S.orders=[];S.txns=[];S.clins=[]},
+    load(R,t){R.forEach(r=>{if(!r.MATNR)return t.skip('no MATNR');let p=findPart(r.MATNR);
+      if(!p){p={id:uid('p'),pn:r.MATNR,name:'',src:'Make',lt:0,onhand:0};S.parts.push(p);t.add++}else t.upd++;
+      if('MAKTX' in r)p.name=r.MAKTX;
+      if('BESKZ' in r&&r.BESKZ)p.src=/^F/i.test(r.BESKZ)?'Buy':'Make';
+      const lt=p.src==='Buy'?(r.PLIFZ||r.DZEIT):(r.DZEIT||r.PLIFZ);if(lt)p.lt=pnum(lt);
+      if('LABST' in r)p.onhand=pnum(r.LABST)})}},
+  ords:{label:'orders',cols:'EBELN (+ EBELP) or AUFNR, MATNR, MENGE or PSMNG, EINDT or GLTRS (period, blank = no promise date)',cascade:'',
+    purge(){S.orders=[]},
+    load(R,t){R.forEach(r=>{const no=r.EBELN?(r.EBELP?`${r.EBELN}/${r.EBELP}`:r.EBELN):r.AUFNR;if(!no)return t.skip('no EBELN or AUFNR');
+      const pt=findPart(r.MATNR);if(!pt)return t.skip(`material ${r.MATNR||'(blank)'} not found`);
+      let o=S.orders.find(x=>nz(x.no)===nz(no));
+      if(!o){o={id:uid('o'),no,part:pt.id,qty:0,prom:null};S.orders.push(o);t.add++}else t.upd++;
+      o.part=pt.id;o.qty=pnum(r.MENGE||r.PSMNG,o.qty);
+      if('EINDT' in r||'GLTRS' in r)o.prom=pper(r.EINDT||r.GLTRS)})}},
+  asm:{label:'BOM items',cols:'MATNR (header, or MAST-MATNR), IDNRK, MENGE',cascade:'',
+    purge(){S.asm=[]},
+    load(R,t){R.forEach(r=>{const h=findPart(r.MATNR),c=findPart(r.IDNRK);
+      if(!h)return t.skip(`header ${r.MATNR||'(blank)'} not found`);if(!c)return t.skip(`component ${r.IDNRK||'(blank)'} not found`);
+      if(ancestors(h.id).has(c.id))return t.skip(`${c.pn} in ${h.pn} would make a loop`);
+      let a=S.asm.find(x=>x.parent===h.id&&x.child===c.id);
+      if(!a){a={id:uid('b'),parent:h.id,child:c.id,qty:1};S.asm.push(a);t.add++}else t.upd++;
+      if('MENGE' in r)a.qty=pnum(r.MENGE,1)})}},
+  txns:{label:'material documents',cols:'BUDAT (period), MATNR, BWART (101, 102, 551, 552, 601, 602), MENGE, EBELN / AUFNR / VBELN / XBLNR',cascade:'',
+    purge(){S.txns=[]},
+    load(R,t){R.forEach(r=>{const pt=findPart(r.MATNR);if(!pt)return t.skip(`material ${r.MATNR||'(blank)'} not found`);
+      const p=pper(r.BUDAT);if(p==null)return t.skip('no BUDAT period');
+      const k=kindFor(r,pt);if(!k)return t.skip(`movement type ${r.BWART||'(blank)'} not used`);
+      S.txns.push({id:uid('t'),per:p,part:pt.id,kind:k[0],qty:k[1]*Math.abs(pnum(r.MENGE)),ref:r.EBELN||r.AUFNR||r.VBELN||r.XBLNR||'',mblnr:r.MBLNR||''});t.add++})}}
+};
+const hostBar=k=>k==='sched'?$('bar-sched'):$({cons:'addcon',clins:'addclin',parts:'addpart',ords:'addord',asm:'addasm',txns:'addtx'}[k]).parentElement;
+Object.entries(IO).forEach(([k,c])=>{
+  const bar=hostBar(k);
+  bar.insertAdjacentHTML('beforeend',`<button id="up-${k}">Upload file</button><input type="file" id="f-${k}" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden aria-label="Upload ${c.label}"><button class="warn" id="pg-${k}">Purge</button><span class="io-st" id="st-io-${k}" role="status"></span>`);
+  bar.insertAdjacentHTML('afterend',`<p class="cols">Upload CSV, tab-delimited text or Excel with a header row of SAP field names: <code>${esc(c.cols)}</code>. Rows that match an existing key update it; others are added.</p>`);
+  const st=(m,err)=>{const e=$('st-io-'+k);e.textContent=m;e.className='io-st'+(err?' err':'')};
+  $('up-'+k).onclick=()=>$('f-'+k).click();
+  $('f-'+k).onchange=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;st('Reading '+f.name+'…');
+    try{
+      const R=await readFile(f);push(true);
+      const t={add:0,upd:0,skips:[],skip(m){this.skips.push(m)}};
+      c.load(R,t);all();
+      const why=[...new Set(t.skips)].slice(0,3).join('; ');
+      st(`${f.name}: ${t.add} added, ${t.upd} updated${t.skips.length?`, ${t.skips.length} skipped (${why}${new Set(t.skips).size>3?'…':''})`:''}.`,t.skips.length&&!t.add&&!t.upd);
+    }catch(err){st(err.message||String(err),true)}
+  };
+  let timer=0;const pg=$('pg-'+k);
+  pg.onclick=()=>{
+    if(!pg.classList.contains('armed')){pg.classList.add('armed');pg.textContent=`Click again to purge all ${c.label}${c.cascade?' '+c.cascade:''}`;
+      clearTimeout(timer);timer=setTimeout(()=>{pg.classList.remove('armed');pg.textContent='Purge'},5000);return}
+    clearTimeout(timer);pg.classList.remove('armed');pg.textContent='Purge';
+    push(true);c.purge();all();st(`All ${c.label} purged. Undo brings them back.`);
+  };
+});
 
 window.claude?.hot?.snapshot?.(()=>S);
 const start=d=>{load(d);all()};
