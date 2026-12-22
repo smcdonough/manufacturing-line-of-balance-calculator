@@ -10,7 +10,7 @@ The main output is a grid for the selected contract (or for sales orders with no
 
 - **Rows:** one block per contract line. Each block starts with the line’s cumulative deliveries, then lists every part in the end item’s bill of materials, indented by level.
 - **Columns:** time buckets (days, ISO weeks or months) from a horizon start date.
-- **Cells:** the cumulative quantity of that part needed by the end of that bucket (or the quantity needed within it, in per-bucket view), colored by how it is supplied.
+- **Cells:** the cumulative quantity of that part needed by the end of that bucket (or the quantity needed within it, in per-bucket view), colored by how it is supplied. Clicking a cell opens a pop-up listing the deliveries behind its quantity (step 4's requirement events) and the stock and orders covering each one.
 
 A second output, **Progress against the line**, compares actual completions with the requirement at a status date. It gives the classic line-of-balance verdict for each part: on or ahead of the line, or behind it and by how much.
 
