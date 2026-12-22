@@ -11,7 +11,9 @@ beyond Google Fonts.
 - **Customer master:** contracts and sales orders pick their customer from it.
 - **Table maintenance page:** the table editors (edit, upload, copy CSV,
   purge) and the field reference are on their own page, `index.html#tables`,
-  linked from the main page and linking to the data model below.
+  linked from the main page and linking to the data model below. The tables
+  appear in load order, with a contents list at the top; `#tables/routing`,
+  `#tables/item-master` and so on open a table directly.
 - **Routing:** operations per make part with work center, setup hours and
   run hours per unit.
 - **Work center load:** hours per work center and time bucket against

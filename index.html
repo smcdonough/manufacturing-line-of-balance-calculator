@@ -66,6 +66,8 @@ table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-num
 #capKey{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0}#capKey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .pnav{font-size:14px;margin:0 0 10px}#pgMaint .lede a{color:var(--teal)}.pnav a,.erdl a{color:var(--teal);font-weight:600;text-decoration:none}.pnav a:hover,.erdl a:hover{text-decoration:underline}
 .erdl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0 0}
+.ttoc{margin:18px 0 0}.ttoc ol{columns:3 14em;margin:0;padding-left:1.6em;font-size:14.5px;line-height:1.9}.ttoc a,a.up{color:var(--teal);text-decoration:none}.ttoc a:hover,a.up:hover{text-decoration:underline}
+a.up{font:500 13px Inter,system-ui,sans-serif;margin-left:10px;vertical-align:middle}
 #cellDlg::backdrop{background:rgba(0,0,0,.35)}
 #cellDlg .hd{display:flex;gap:16px;align-items:start;justify-content:space-between;padding:18px 22px 10px;border-bottom:1px solid var(--rule)}
 #cellDlg .bd{padding:12px 22px 22px;max-height:72vh;overflow:auto}
@@ -193,53 +195,30 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   <h1>Table maintenance</h1>
   <p class="lede">Master and transaction data behind the line of balance. Each table can be edited here, uploaded from a CSV file, copied as CSV or purged. Changes are saved in this browser and show on the main page at once. Load tables in the order of the <a href="https://github.com/smcdonough/manufacturing-line-of-balance-calculator#table-load-sequence" target="_blank" rel="noopener">table load sequence</a> so that every reference finds its row.</p>
   <p class="erdl"><a href="https://github.com/smcdonough/manufacturing-line-of-balance-calculator#data-model" target="_blank" rel="noopener">Data model (ERD) and table load sequence ↗</a> <button id="undo2">Undo</button></p>
+  <nav class="ttoc" aria-label="Tables"><h2 style="font-size:18px;margin:0 0 6px">Tables, in load order</h2><ol><li><a href="#tables/customer-master">Customer master</a></li><li><a href="#tables/vendor-master">Vendor master</a></li><li><a href="#tables/work-center-master">Work center master</a></li><li><a href="#tables/shop-calendar">Shop calendar</a></li><li><a href="#tables/item-master">Item master</a></li><li><a href="#tables/routing">Routing</a></li><li><a href="#tables/bill-of-materials">Bill of materials</a></li><li><a href="#tables/contracts">Contracts</a></li><li><a href="#tables/contract-lines">Contract lines</a></li><li><a href="#tables/delivery-schedule">Delivery schedule</a></li><li><a href="#tables/sales-orders">Sales orders</a></li><li><a href="#tables/contract-stock">Contract stock</a></li><li><a href="#tables/purchase-and-work-orders">Purchase and work orders</a></li><li><a href="#tables/inventory-transactions">Inventory transactions</a></li></ol><p class="note" style="margin:6px 0 0"><a href="#tables/field-reference">Field reference</a> · column headers for upload and copy</p></nav>
 </header>
 
 <section class="eds">
   <div>
-    <h2>Customer master</h2>
+    <h2 id="t-customer-master">Customer master <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
     <p class="lede">One row per customer. Contracts and sales orders pick their customer from this list.</p>
     <div class="scroll" style="margin-top:12px"><table id="custs" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addcust">Add customer</button></div>
   </div>
   <div>
-    <h2>Vendor master</h2>
+    <h2 id="t-vendor-master">Vendor master <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
     <p class="lede">One row per supplier. Buy parts in the item master name a primary vendor, and each purchase order names the vendor it was placed with; a new purchase order starts with the part's primary vendor.</p>
     <div class="scroll" style="margin-top:12px"><table id="vends" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addvend">Add vendor</button></div>
   </div>
   <div>
-    <h2>Work center master</h2>
+    <h2 id="t-work-center-master">Work center master <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
     <p class="lede">One row per work center. Make parts in the item master name a primary work center, and each work order names the work center that runs it; a new work order starts with the part's primary work center. Capacity is recorded for reference: the line of balance does not load or limit work centers.</p>
     <div class="scroll" style="margin-top:12px"><table id="wcs" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addwc">Add work center</button></div>
   </div>
   <div>
-    <h2>Contracts</h2>
-    <p class="lede">One row per customer contract.</p>
-    <div class="scroll" style="margin-top:12px"><table id="cons" class="ed"></table></div>
-    <div class="bar" style="margin-top:12px"><button class="pri" id="addcon">Add contract</button></div>
-  </div>
-  <div>
-    <h2>Contract lines</h2>
-    <p class="lede">Each line orders a quantity of one end item. Only parts on a contract line are planned. Scheduled is the total of the line's delivery schedule and turns red when it doesn't match the ordered quantity.</p>
-    <div class="scroll" style="margin-top:12px"><table id="clins" class="ed"></table></div>
-    <div class="bar" style="margin-top:12px"><button class="pri" id="addclin">Add contract line</button></div>
-  </div>
-  <div>
-    <h2>Delivery schedule</h2>
-    <p class="lede" id="schedSub">Delivery date and quantity for each scheduled delivery of each line on the selected contract.</p>
-    <div class="scroll"><table id="sched" class="ed"></table></div>
-    <div class="bar" style="margin-top:12px" id="bar-sched"><button class="pri" id="addline">Add delivery</button></div>
-  </div>
-  <div>
-    <h2>Sales orders</h2>
-    <p class="lede">Firm customer orders, one row per sales order line. A line against a contract line adds its quantity and date to that line's deliveries, on top of the delivery schedule, and its part is the contract line's part. A line with no contract is standalone demand: pick "Sales orders (no contract)" at the top to see it.</p>
-    <div class="scroll" style="margin-top:12px"><table id="sord" class="ed"></table></div>
-    <div class="bar" style="margin-top:12px"><button class="pri" id="addso">Add sales order line</button></div>
-  </div>
-  <div>
-    <h2>Shop calendar</h2>
+    <h2 id="t-shop-calendar">Shop calendar <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
     <p class="lede">Working days for lead-time scheduling. Manufacturing lead time counts only working days: weekdays ticked below that are not holidays.</p>
     <div class="bar" style="margin-top:12px">
       <label for="fcid">Calendar code<input id="fcid" type="text" maxlength="8" style="width:7em"></label>
@@ -252,37 +231,61 @@ button.warn.armed{background:var(--red);color:var(--bg)}
     <div class="bar" style="margin-top:12px"><button class="pri" id="addhol">Add holiday</button></div>
   </div>
   <div>
-    <h2>Item master</h2>
+    <h2 id="t-item-master">Item master <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
     <p class="lede">One row per part. Lead time is manufacturing lead time for make parts, counted in working days on the shop calendar, and purchasing lead time for buy parts, counted in calendar days. On hand is free stock, available to any contract line from the start. Actual is summed from the inventory transactions dated on or before the status date.</p>
     <div class="scroll" style="margin-top:12px"><table id="parts" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addpart">Add part</button></div>
   </div>
   <div>
-    <h2>Purchase and work orders</h2>
-    <p class="lede">Open purchase orders and work orders. An order pegged to a contract line only covers that line's requirements, for any part in its bill of materials; an unpegged order is shared. Under strict make-to-order (the default), a contract line uses only its reserved contract stock and pegged orders; under shared after own, it also uses free on-hand stock and unpegged orders. Orders are used in due-date sequence. The due date is the date the order is required; the promise date is the supplier's or shop's committed date. Leave the promise date blank when there is none: those orders show purple. Requirements with no stock or order left show red.</p>
-    <div class="scroll" style="margin-top:12px"><table id="ords" class="ed"></table></div>
-    <div class="bar" style="margin-top:12px"><button class="pri" id="addord">Add order</button></div>
-  </div>
-  <div>
-    <h2>Contract stock</h2>
-    <p class="lede">On-hand stock reserved for one contract line, such as stock built or bought for that line. It is used first, and only by that line's requirements, before free on-hand stock in the item master.</p>
-    <div class="scroll" style="margin-top:12px"><table id="cstock" class="ed"></table></div>
-    <div class="bar" style="margin-top:12px"><button class="pri" id="addcstock">Add contract stock</button></div>
-  </div>
-  <div>
-    <h2>Bill of materials</h2>
-    <p class="lede">One row per parent part and component, with the quantity of the component in one parent. A component can be used in more than one parent.</p>
-    <div class="scroll" style="margin-top:12px"><table id="asm" class="ed"></table></div>
-    <div class="bar" style="margin-top:12px"><button class="pri" id="addasm">Add component</button></div>
-  </div>
-  <div>
-    <h2>Routing</h2>
+    <h2 id="t-routing">Routing <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
     <p class="lede">The operations that make each make part, in operation-number order, with the work center that runs each one, its setup hours (once per work order) and its run hours per unit. The work center load uses the routing; a make part without one falls back on Run hrs/unit in the item master.</p>
     <div class="scroll" style="margin-top:12px"><table id="rtg" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addrtg">Add operation</button></div>
   </div>
   <div>
-    <h2>Inventory transactions</h2>
+    <h2 id="t-bill-of-materials">Bill of materials <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
+    <p class="lede">One row per parent part and component, with the quantity of the component in one parent. A component can be used in more than one parent.</p>
+    <div class="scroll" style="margin-top:12px"><table id="asm" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="addasm">Add component</button></div>
+  </div>
+  <div>
+    <h2 id="t-contracts">Contracts <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
+    <p class="lede">One row per customer contract.</p>
+    <div class="scroll" style="margin-top:12px"><table id="cons" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="addcon">Add contract</button></div>
+  </div>
+  <div>
+    <h2 id="t-contract-lines">Contract lines <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
+    <p class="lede">Each line orders a quantity of one end item. Only parts on a contract line are planned. Scheduled is the total of the line's delivery schedule and turns red when it doesn't match the ordered quantity.</p>
+    <div class="scroll" style="margin-top:12px"><table id="clins" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="addclin">Add contract line</button></div>
+  </div>
+  <div>
+    <h2 id="t-delivery-schedule">Delivery schedule <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
+    <p class="lede" id="schedSub">Delivery date and quantity for each scheduled delivery of each line on the selected contract.</p>
+    <div class="scroll"><table id="sched" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px" id="bar-sched"><button class="pri" id="addline">Add delivery</button></div>
+  </div>
+  <div>
+    <h2 id="t-sales-orders">Sales orders <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
+    <p class="lede">Firm customer orders, one row per sales order line. A line against a contract line adds its quantity and date to that line's deliveries, on top of the delivery schedule, and its part is the contract line's part. A line with no contract is standalone demand: pick "Sales orders (no contract)" at the top to see it.</p>
+    <div class="scroll" style="margin-top:12px"><table id="sord" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="addso">Add sales order line</button></div>
+  </div>
+  <div>
+    <h2 id="t-contract-stock">Contract stock <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
+    <p class="lede">On-hand stock reserved for one contract line, such as stock built or bought for that line. It is used first, and only by that line's requirements, before free on-hand stock in the item master.</p>
+    <div class="scroll" style="margin-top:12px"><table id="cstock" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="addcstock">Add contract stock</button></div>
+  </div>
+  <div>
+    <h2 id="t-purchase-and-work-orders">Purchase and work orders <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
+    <p class="lede">Open purchase orders and work orders. An order pegged to a contract line only covers that line's requirements, for any part in its bill of materials; an unpegged order is shared. Under strict make-to-order (the default), a contract line uses only its reserved contract stock and pegged orders; under shared after own, it also uses free on-hand stock and unpegged orders. Orders are used in due-date sequence. The due date is the date the order is required; the promise date is the supplier's or shop's committed date. Leave the promise date blank when there is none: those orders show purple. Requirements with no stock or order left show red.</p>
+    <div class="scroll" style="margin-top:12px"><table id="ords" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="addord">Add order</button></div>
+  </div>
+  <div>
+    <h2 id="t-inventory-transactions">Inventory transactions <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
     <p class="lede">Purchase order receipts, work order completions, shipments and scrap, by transaction date. Scrap is subtracted from the part's total. Transactions are per part, not per contract, so a part on two contracts shares one actual.</p>
     <div class="bar" style="margin-top:12px"><label for="txf">Filter<select id="txf"></select></label><span class="note" id="txc"></span></div>
     <div class="scroll"><table id="txns" class="ed"></table></div>
@@ -291,7 +294,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
 </section>
 
 <section>
-  <h2>Field reference</h2>
+  <h2 id="t-field-reference">Field reference <a class="up" href="#tables" aria-label="Back to table list">↑ Tables</a></h2>
   <p class="lede">The columns each table uses, with the header names that Upload file reads and Copy CSV writes. Headers are matched ignoring case, spaces and punctuation, so "Part No.", "part_no" and "PART NO" all work. Dates may be YYYY-MM-DD, YYYYMMDD, DD.MM.YYYY or MM/DD/YYYY.</p>
   <div class="scroll" style="margin-top:12px"><table id="sapref">
     <thead><tr><th>Table</th><th>Columns</th><th>Notes</th></tr></thead>
@@ -1035,7 +1038,8 @@ function openCell(id){
 }
 $('grid').addEventListener('click',e=>{const td=e.target.closest('td[data-c]');if(td)openCell(td.dataset.c)});
 $('grid').addEventListener('keydown',e=>{const td=e.target.closest('td[data-c]');if(td&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCell(td.dataset.c)}});
-function route(){const m=location.hash==='#tables';$('pgMain').hidden=m;$('pgMaint').hidden=!m;document.title=m?'Table maintenance · Line of balance':'Line of balance';window.scrollTo(0,0)}
+function route(){const h=location.hash,m=h==='#tables'||h.startsWith('#tables/');$('pgMain').hidden=m;$('pgMaint').hidden=!m;document.title=m?'Table maintenance · Line of balance':'Line of balance';
+  const t=m&&h.length>8&&$('t-'+h.slice(8));if(t)t.scrollIntoView();else window.scrollTo(0,0)}
 addEventListener('hashchange',route);route();
 $('undo2').onclick=()=>$('undo').click();
 $('cellDlgX').onclick=()=>$('cellDlg').close();
