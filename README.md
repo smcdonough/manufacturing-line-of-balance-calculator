@@ -14,9 +14,11 @@ beyond Google Fonts.
 - **Sales orders:** firm customer orders, one row per line. A line against a
   contract line adds to that line's deliveries; a line with no contract is
   standalone demand, viewed under "Sales orders (no contract)".
-- **Supply coverage colors:** each requirement is filled from stock reserved
-  for its contract line (contract stock) first, then free on-hand stock, then
-  orders pegged to its line, then unpegged orders, each in due-date sequence: blue = stock, green = order promised in time,
+- **Supply rule:** strict make-to-order (default) fills a contract line only
+  from its reserved contract stock and pegged orders; shared after own also
+  uses free on-hand stock and unpegged orders. Orders are used in due-date
+  sequence.
+- **Supply coverage colors:** blue = stock, green = order promised in time,
   yellow = order promised late, purple = order with no promise date,
   red = no supply.
 - **Classic LOB views:** objective chart, program (set-back) chart and

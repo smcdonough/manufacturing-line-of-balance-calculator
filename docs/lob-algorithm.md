@@ -83,16 +83,20 @@ Buckets are days, weeks starting Monday (labelled by ISO week), or calendar mont
 
 Every delivery of every demand unit creates one requirement event per part row: q × delivery qty, needed on that row’s need date. Events are gathered per part across all demand units, then filled one at a time in need-date order; a tie goes to the contract line listed first.
 
-Each event takes supply from four pools, in this order, until it is filled:
+Each event takes supply from up to four pools, in this order, until it is filled. Which pools a contract line may use depends on the **supply rule** chosen at the top of the page:
 
-1. **Stock reserved for its own contract line** (contract stock). No other line can use it.
-2. **Free on-hand stock** (item master On hand), shared by everyone.
-3. **Orders pegged to its own contract line**, in due-date order.
-4. **Unpegged orders**, shared by everyone, in due-date order.
+| Pool | Strict make-to-order (default) | Shared after own |
+| --- | --- | --- |
+| 1. Stock reserved for its own contract line (contract stock) | Yes | Yes |
+| 2. Free on-hand stock (item master On hand) | No | Yes |
+| 3. Orders pegged to its own contract line, in due-date order | Yes | Yes |
+| 4. Unpegged orders, in due-date order | No | Yes |
 
-Whatever is left after the four pools is uncovered. Rules that apply throughout:
+Under strict make-to-order each contract line is its own planning segment: free stock and unpegged orders never reach it, and the planner must reserve stock or peg an order to cover it. Sales orders with no contract line have no segment, so under either rule they use pools 2 and 4 only.
 
-- Orders pegged to another contract line are never used. Standalone sales orders have no pegged orders or reserved stock, so they start at pool 2.
+Whatever is left after the allowed pools is uncovered. Rules that apply throughout:
+
+- Orders pegged to, and stock reserved for, another contract line are never used.
 - Due-date order sorts by due date, falling back to the promise date, with orders that have neither last.
 - Pools are consumed for good: a quantity taken by an earlier event is gone for later ones.
 - Events whose need date falls after the horizon still consume supply, though they have no cell to show.
@@ -135,7 +139,7 @@ The sample’s weekly grid starts Monday, Jan 4, 2027. Line 1 delivers hydraulic
 
 **Requirement.** Dec 24 is before the horizon, so it counts in week 1. The deliveries of Jan 29 (10) and Feb 5 (15) offset to Jan 1 and Jan 8, also in week 1, so the motor row starts at 5 + 10 + 15 = **30**. It then climbs to 165 with the schedule, and to 175 in week 9: SO-7001 adds 10 pumps on Apr 2, after the horizon ends, but its motors are needed inside it.
 
-**Allocation.** The motor has no reserved stock, no free stock and no pegged orders, so every event goes to the unpegged purchase orders in due-date order: PO-60018 (80, promised Jan 22), then PO-60019 (85, promised Feb 12). The Dec 24 event takes 5 from PO-60018, promised after the need date, so week 1 is **yellow** (expedite). Weeks 6 to 8 are green, where PO-60019’s Feb 12 promise is in time. Week 9 is **red**: the two orders total 165, but line 1 alone needs 175.
+**Allocation.** Under the default strict make-to-order rule, the motor's supply for line 1 is its two purchase orders pegged to the line, used in due-date order: PO-60018 (80, promised Jan 22), then PO-60019 (85, promised Feb 12). The Dec 24 event takes 5 from PO-60018, promised after the need date, so week 1 is **yellow** (expedite). Weeks 6 to 8 are green, where PO-60019’s Feb 12 promise is in time. Week 9 is **red**: the two orders total 165, but line 1 alone needs 175.
 
 **Progress.** At the Feb 5 status date the motor’s actual is well under its requirement, and it is the worst part on the contract: 33 short.
 
@@ -159,4 +163,4 @@ The sample’s weekly grid starts Monday, Jan 4, 2027. Line 1 delivers hydraulic
 
 - Classic line of balance has four elements: the objective chart (cumulative planned and actual deliveries), the program chart (control points set back from delivery by lead time), the progress chart (actual per control point at the status date) and the line of balance across it. The Classic line of balance section draws all four for one contract line; the line itself comes from step 3, and the progress bars from step 6, in end-item units.
 - The cell colors are an ERP supply-coverage view, not part of classic LOB: they show how each requirement is supplied, not whether production is ahead.
-- Strict make-to-order planning keeps a contract line to its own stock and orders. Here a contract line also draws on free stock and unpegged orders after its own, as planners usually do in practice.
+- Strict make-to-order planning keeps a contract line to its own stock and orders; that is the default supply rule. The shared-after-own rule lets a contract line also draw on free stock and unpegged orders, as planners often do in practice by transferring stock.

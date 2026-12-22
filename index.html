@@ -136,6 +136,10 @@ button.warn.armed{background:var(--red);color:var(--bg)}
     <div class="seg" role="group" aria-label="Quantity view">
       <button id="vCum" aria-pressed="true">Cumulative</button><button id="vPer" aria-pressed="false">Per bucket</button>
     </div></div>
+  <div><div class="note" style="margin:0 0 4px">Supply rule</div>
+    <div class="seg" role="group" aria-label="Supply rule">
+      <button id="aStrict" aria-pressed="true" title="A contract line uses only its own reserved stock and pegged orders">Strict make-to-order</button><button id="aShared" aria-pressed="false" title="After its own supply, a contract line also uses free stock and unpegged orders">Shared after own</button>
+    </div></div>
   <button id="undo">Undo</button>
   <button id="copy">Copy CSV</button>
   <button id="reset">Reset sample</button>
@@ -143,7 +147,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
 
 <div class="key" style="margin:0 0 8px"><span><i class="c0"></i>Filled from stock</span><span><i class="c1"></i>Filled by an order promised in time</span><span><i class="c2"></i>Filled by an order promised late</span><span><i class="c3"></i>Order has no promise date</span><span><i class="c4"></i>No supply: no stock or order</span></div>
 <div class="scroll"><table id="grid"></table></div>
-<p class="note">Only parts on contract lines and sales orders, and the components in their bills of materials, are planned. Lead time = time a part must be complete before its parent: manufacturing lead time in working days on the shop calendar (wd), purchasing lead time in calendar days (d). Offset = the lead times added up from delivery, so a component's need date = the delivery date stepped back by each lead time in turn. Deliveries before the horizon count in the first bucket. Each cell is colored by how the requirements falling in that bucket are filled: stock reserved for the contract line first, then free on-hand stock, then orders pegged to the line, then unpegged orders, each in due-date sequence. Hover a cell for a summary, or click it for the deliveries and orders behind its quantity. Sample data: edit, upload or purge the tables below.</p>
+<p class="note">Only parts on contract lines and sales orders, and the components in their bills of materials, are planned. Lead time = time a part must be complete before its parent: manufacturing lead time in working days on the shop calendar (wd), purchasing lead time in calendar days (d). Offset = the lead times added up from delivery, so a component's need date = the delivery date stepped back by each lead time in turn. Deliveries before the horizon count in the first bucket. Each cell is colored by how the requirements falling in that bucket are filled, under the supply rule chosen at the top. Strict make-to-order: a contract line uses only stock reserved for it, then orders pegged to it. Shared after own: it then also uses free on-hand stock (before its pegged orders) and unpegged orders. Orders are used in due-date sequence; sales orders with no contract use free stock and unpegged orders. Hover a cell for a summary, or click it for the deliveries and orders behind its quantity. Sample data: edit, upload or purge the tables below.</p>
 <textarea id="csvbox" readonly aria-label="CSV export"></textarea>
 <dialog id="cellDlg" aria-labelledby="cellDlgT"><div class="hd"><div><h2 id="cellDlgT" style="font-size:22px"></h2><p class="note" id="cellDlgS" style="margin:4px 0 0"></p></div><button id="cellDlgX" aria-label="Close">Close</button></div><div class="bd" id="cellDlgB"></div></dialog>
 
@@ -222,7 +226,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   </div>
   <div>
     <h2>Purchase and work orders</h2>
-    <p class="lede">Open purchase orders and work orders. An order pegged to a contract line only covers that line's requirements, for any part in its bill of materials; an unpegged order is shared. Requirements use reserved contract stock first, then free on-hand stock, then pegged orders, then unpegged orders, each in due-date sequence. The due date is the date the order is required; the promise date is the supplier's or shop's committed date. Leave the promise date blank when there is none: those orders show purple. Requirements with no stock or order left show red.</p>
+    <p class="lede">Open purchase orders and work orders. An order pegged to a contract line only covers that line's requirements, for any part in its bill of materials; an unpegged order is shared. Under strict make-to-order (the default), a contract line uses only its reserved contract stock and pegged orders; under shared after own, it also uses free on-hand stock and unpegged orders. Orders are used in due-date sequence. The due date is the date the order is required; the promise date is the supplier's or shop's committed date. Leave the promise date blank when there is none: those orders show purple. Requirements with no stock or order left show red.</p>
     <div class="scroll" style="margin-top:12px"><table id="ords" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addord">Add order</button></div>
   </div>
@@ -289,9 +293,9 @@ const VENDS=[{id:'v1',no:'200110',name:'Midwest Castings LLC',city:'Peoria, IL',
 PARTS.forEach(p=>p.vendor=({d:'v1',h:'v2',i:'v3',j:'v4'})[p.id]||''); // primary vendor of buy parts
 // on hand stock and open supply orders: [qty, promise week index or null]
 // on hand stock and open orders: [qty, promise week, due week, contract item the order is assigned to ('' = stock order)]
-const SUP={a:[10,[[60,4,4,'l1'],[60,8,7,'l1'],[35,null,9,'l1']]],b:[20,[[80,4,3,''],[65,9,8,'']]],c:[40,[[60,3,3,''],[65,6,6,'']]],d:[60,[[100,2,2,'']]],
-  e:[25,[[90,3,3,'l1'],[30,6,5,'l2'],[50,7,6,'']]],f:[30,[[100,4,4,''],[65,null,5,'']]],g:[50,[[100,5,4,''],[45,8,8,'']]],h:[120,[[150,2,2,''],[120,6,6,'']]],
-  i:[0,[[80,2,2,''],[85,5,5,'']]],j:[100,[[60,3,3,'l1'],[65,7,7,'l3']]]};
+const SUP={a:[10,[[60,4,4,'l1'],[60,8,7,'l1'],[35,null,9,'l1']]],b:[20,[[80,4,3,'l1'],[65,9,8,'l1']]],c:[40,[[60,3,3,'l1'],[65,6,6,'l1']]],d:[60,[[100,2,2,'l1']]],
+  e:[25,[[90,3,3,'l1'],[30,6,5,'l2'],[50,7,6,'l1']]],f:[30,[[100,4,4,'l1'],[65,null,5,'l1']]],g:[50,[[100,5,4,'l1'],[45,8,8,'l1']]],h:[120,[[150,2,2,'l1'],[120,6,6,'l1']]],
+  i:[0,[[80,2,2,'l1'],[85,5,5,'l1']]],j:[100,[[60,3,3,'l1'],[65,7,7,'l3']]]};
 // sample calendar: weekly columns from Monday 4 Jan 2027; deliveries, promises and postings fall on the Friday of each week
 const START='2027-01-04',FRI=w=>{const d=new Date(Date.UTC(2027,0,8+7*w));return d.toISOString().slice(0,10)};
 PARTS.forEach(p=>{p.onhand=SUP[p.id][0];p.lt*=p.src==='Buy'?7:5}); // weeks -> PLIFZ calendar days / DZEIT working days
@@ -318,12 +322,16 @@ const FCAL={id:'US',wd:[1,1,1,1,1,0,0],plifzWD:false,hol:[['2026-12-25','Christm
   ['2027-05-31','Memorial Day'],['2027-07-05','Independence Day (observed)'],['2027-09-06','Labor Day'],['2027-11-25','Thanksgiving Day'],['2027-11-26','Day after Thanksgiving'],['2027-12-24','Christmas Day (observed)']]
   .map(([date,name],k)=>({id:'h'+(k+1),date,name}))};
 // contract stock: on-hand stock reserved for one contract line
-const CSTOCK=[{id:'r1',clin:'l1',part:'b',qty:15},{id:'r2',clin:'l2',part:'e',qty:10},{id:'r3',clin:'l3',part:'j',qty:20}];
+// on-hand stock is split: up to 10 of each part stays free (for sales orders with no contract); the rest of the pump
+// parts is reserved for C-1042 line 1, as a make-to-order shop would hold it
+const CSTOCK=[{id:'r2',clin:'l2',part:'e',qty:10},{id:'r3',clin:'l3',part:'j',qty:20}];
+PARTS.forEach(p=>{const tot=p.onhand,keep=Math.min(10,tot),res=p.id==='j'?tot-20-keep:tot-keep;
+  if(res>0)CSTOCK.push({id:'r'+(CSTOCK.length+4),clin:'l1',part:p.id,qty:res});p.onhand=keep});
 // sales order lines: linked ones (clin) add to that contract line's deliveries; unlinked ones are standalone demand
 const SORDERS=[{id:'s1',so:'SO-7001',ln:'1',cust:'u3',part:'a',qty:10,date:FRI(12),clin:'l1'},
   {id:'s2',so:'SO-7002',ln:'1',cust:'u4',part:'a',qty:6,date:FRI(12),clin:''},
   {id:'s3',so:'SO-7002',ln:'2',cust:'u4',part:'j',qty:15,date:FRI(10),clin:''}];
-const SAMPLE={customers:CUSTS,vendors:VENDS,fcal:FCAL,start:START,bucket:'week',periods:12,review:FRI(4),view:'cum',selC:'k1',selL:'',contracts:CONS,clins:CLINS,lines:LINES,parts:PARTS,asm:ASM,orders:ORDERS,cstock:CSTOCK,sorders:SORDERS,txns};
+const SAMPLE={alloc:'strict',customers:CUSTS,vendors:VENDS,fcal:FCAL,start:START,bucket:'week',periods:12,review:FRI(4),view:'cum',selC:'k1',selL:'',contracts:CONS,clins:CLINS,lines:LINES,parts:PARTS,asm:ASM,orders:ORDERS,cstock:CSTOCK,sorders:SORDERS,txns};
 
 // ---------- helpers & state ----------
 const KEY='lob-state-v9',OLD=['lob-state-v8','lob-state-v7','lob-state-v6','lob-state-v5','lob-state-v4','lob-state-v3','lob-state-v2'];
@@ -376,7 +384,7 @@ function toCust(s){ // saves from before the customer master: typed customer num
   s.customers=cs;return s;
 }
 function toPeg(s){ // saves from before order assignment: orders become stock orders, due date = promise date
-  if(!s.cstock)s.cstock=[];if(!s.sorders)s.sorders=[];
+  if(!s.alloc)s.alloc='strict';if(!s.cstock)s.cstock=[];if(!s.sorders)s.sorders=[];
   s.orders.forEach(o=>{if(o.clin===undefined)o.clin='';if(o.due===undefined)o.due=o.prom||null});
   return s;
 }
@@ -474,7 +482,7 @@ function allocate(B){
   cal();const dem={},out=new Map(),ev=new Map();out.ev=ev; // ev: unit:row -> every requirement event with what covered it
   units().forEach((l,ci)=>{if(!part(l.part))return;const L=demandOf(l);
     tree(l.part).forEach((t,k)=>L.forEach(x=>{const need=needOf(dn(x.date),t.steps),q=t.q*num(x.qty);
-      if(q>1e-9){const d={key:l.id+':'+k+':'+bIndex(need,B),need,qty:q,ci,clin:l.id,deliv:x,per:t.q,takes:[]};(dem[t.pt.id]=dem[t.pt.id]||[]).push(d);const ek=l.id+':'+k;if(!ev.has(ek))ev.set(ek,[]);ev.get(ek).push(d)}}))});
+      if(q>1e-9){const d={key:l.id+':'+k+':'+bIndex(need,B),need,qty:q,ci,clin:l.id,so:!!l.so,deliv:x,per:t.q,takes:[]};(dem[t.pt.id]=dem[t.pt.id]||[]).push(d);const ek=l.id+':'+k;if(!ev.has(ek))ev.set(ek,[]);ev.get(ek).push(d)}}))});
   const clinIds=new Set(S.clins.map(l=>l.id));
   const dueKey=o=>o.due??o.prom??1e9; // order due date sequence; no due date -> promise date -> last
   for(const pid in dem){
@@ -490,8 +498,12 @@ function allocate(B){
         how.push(x.res?`${fmt(q)} from stock reserved for line ${S.clins.find(l=>l.id===x.res)?.no}`:x.stock?`${fmt(q)} from free stock`:`${fmt(q)} from ${x.no}${x.clin?` (pegged to line ${S.clins.find(l=>l.id===x.clin)?.no})`:''} (${x.due!=null?'due '+fd(x.due)+', ':''}${x.prom==null?'no promise date':'promised '+fd(x.prom)})`)}};
     dem[pid].sort((a,b)=>a.need-b.need||a.ci-b.ci).forEach(d=>{
       d.left=d.qty;const st={v:0},how=[];
-      take(res[d.clin]||[],d,st,how);take(stock,d,st,how);take(own[d.clin]||[],d,st,how);take(shared,d,st,how);
-      if(d.left>1e-9){how.push(`${fmt(d.left)} not covered by reserved or free stock, this line's pegged orders or unpegged orders`);st.v=4}
+      // strict make-to-order: a contract line uses only its own reserved stock and pegged orders; free stock and unpegged
+      // orders serve sales orders with no contract. Shared: a contract line falls back on free stock and unpegged orders.
+      const strict=S.alloc!=='shared';
+      if(d.so){take(stock,d,st,how);take(shared,d,st,how)}
+      else{take(res[d.clin]||[],d,st,how);if(!strict)take(stock,d,st,how);take(own[d.clin]||[],d,st,how);if(!strict)take(shared,d,st,how)}
+      if(d.left>1e-9){how.push(`${fmt(d.left)} not covered by ${d.so?'free stock or unpegged orders':strict?"this line's reserved stock or pegged orders (strict make-to-order)":"reserved or free stock, this line's pegged orders or unpegged orders"}`);st.v=4}
       d.st=st.v;d.short=d.left>1e-9?d.left:0;
       const need=d.left;let stv=st.v;
       const c=out.get(d.key);const st2=stv;
@@ -526,6 +538,7 @@ function render(){
   $('selL').innerHTML=`<option value="">All lines</option>`+opts(units().filter(l=>l.con===S.selC),S.selL,l=>l.id,clinLabel);
   $('review').value=ds(rn);$('hstart').value=S.start||'';$('bsize').value=S.bucket;$('nper').value=BK.length;
   $('vCum').setAttribute('aria-pressed',!per);$('vPer').setAttribute('aria-pressed',per);
+  $('aStrict').setAttribute('aria-pressed',S.alloc!=='shared');$('aShared').setAttribute('aria-pressed',S.alloc==='shared');
   const cls=p=>p===r&&rn>=BK[0].s?'rv':'';
   const dif=a=>per?a.map((v,p)=>v-(p?a[p-1]:0)):a;
   let html=`<thead><tr><th class="nm">Contract line / part</th><th>Qty / end</th><th>Lead</th><th>Offset</th>${BK.map((b,p)=>{const w=wdCount(b.s,b.e),off=S.bucket==='day'&&!w,hn=HOL.get(b.s);return `<th class="${cls(p)}${off?' off':''}" title="${esc(fd(b.s)+(b.e>b.s?' – '+fd(b.e):'')+(hn?' · '+hn:'')+` · ${w} working day${w===1?'':'s'}`)}">${bHead(b)}${S.bucket==='week'&&w<S.fcal.wd.filter(Boolean).length?`<br><small>${w} wd</small>`:''}</th>`}).join('')}</tr></thead><tbody>`;
@@ -880,7 +893,7 @@ function openCell(id){
     evs.map(d=>`<tr><td>${esc(fd(d.need))}</td><td>${esc(d.deliv.src||'')}</td><td>${esc(fd(dn(d.deliv.date)))}</td><td class="n">${fmt(num(d.deliv.qty))}</td><td class="n">${fmt(d.per)}</td><td class="n">${fmt(d.qty)}</td><td class="n">${d.short?fmt(d.short):''}</td><td>${sw(d.st)}</td></tr>`).join('')+
     `</tbody><tfoot><tr><td colspan="5">Total</td><td class="n">${fmt(tot)}</td><td class="n">${fmt(evs.reduce((s,d)=>s+d.short,0))||''}</td><td></td></tr></tfoot></table></div>`:'<p class="note">No requirement falls in this range.</p>';
   const rows=evs.flatMap(d=>[...d.takes.map(x=>({d,x})),...(d.short?[{d,x:{src:'Not covered',no:'',vendor:'',peg:'',q:d.short,due:null,prom:null,st:4,none:true}}]:[])]);
-  h+=`<h3>Supply covering it</h3><p class="note" style="margin:0 0 6px">In the order it is used: stock reserved for the line, free stock, orders pegged to the line, then unpegged orders by due date. The status compares each order's promise date with the need date.</p>`;
+  h+=`<h3>Supply covering it</h3><p class="note" style="margin:0 0 6px">${S.alloc==='shared'?'Shared after own: stock reserved for the line, free stock, orders pegged to the line, then unpegged orders by due date.':l.so?'Strict make-to-order: a sales order with no contract uses free stock, then unpegged orders by due date.':'Strict make-to-order: only stock reserved for the line, then orders pegged to the line by due date.'} The status compares each order's promise date with the need date.</p>`;
   h+=rows.length?`<div class="scroll"><table><thead><tr><th>Need date</th><th>Source</th><th>Order</th><th>Vendor</th><th>Pegged to</th><th class="n">Qty taken</th><th>Due date</th><th>Promise date</th><th>Status</th></tr></thead><tbody>`+
     rows.map(({d,x})=>`<tr><td>${esc(fd(d.need))}</td><td>${esc(x.src)}</td><td>${esc(x.no)}</td><td>${esc(x.vendor?((v=>v?`${v.no} ${v.name}`:'')(vendOf(x.vendor))):'')}</td><td>${x.none||x.src==='Free stock'?'':esc(x.src==='Contract stock'?pegTxt(x.peg):pegTxt(x.peg))}</td><td class="n">${fmt(x.q)}</td><td>${x.stock||x.src.endsWith('stock')||x.none?'':esc(dt(x.due))}</td><td>${x.src.endsWith('stock')||x.none?'':esc(dt(x.prom))}</td><td>${sw(x.st)}</td></tr>`).join('')+'</tbody></table></div>':'<p class="note">Nothing to cover.</p>';
   h+=`<p class="note" style="margin-top:10px">Supply is shared across every contract and sales order, so an order can also appear in other cells.</p>`;
@@ -894,6 +907,8 @@ $('selC').onchange=e=>{S.selC=e.target.value;S.selL='';renderSched();renderTx();
 $('selL').onchange=e=>{S.selL=e.target.value;renderTx();render()};
 $('review').onchange=e=>{if(!dn(e.target.value))return;push(true);S.review=e.target.value;render()};
 $('vCum').onclick=()=>{S.view='cum';render()};
+$('aStrict').onclick=()=>{push(true);S.alloc='strict';render()};
+$('aShared').onclick=()=>{push(true);S.alloc='shared';render()};
 $('vPer').onclick=()=>{S.view='per';render()};
 $('undo').onclick=()=>{const s=hist.pop();if(s){S=JSON.parse(s);all();document.querySelectorAll('.io-st').forEach(e=>{e.textContent='';e.className='io-st'})}};
 $('reset').onclick=()=>{push(true);S=structuredClone(SAMPLE);all()};
