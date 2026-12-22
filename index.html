@@ -129,7 +129,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
 
 <div class="key" style="margin:0 0 8px"><span><i class="c0"></i>Filled from stock</span><span><i class="c1"></i>Filled by an order promised in time</span><span><i class="c2"></i>Filled by an order promised late</span><span><i class="c3"></i>Order has no promise date</span><span><i class="c4"></i>No supply: no stock or order</span></div>
 <div class="scroll"><table id="grid"></table></div>
-<p class="note">Only materials on contract items (VBAP), and the components in their bills of material (STPO), are planned. Lead time = time a material must be complete before its parent: in-house production time (MARC-DZEIT) in working days on the factory calendar (wd), planned delivery time (MARC-PLIFZ) in calendar days (d). Offset = the lead times added up from delivery, so a component's need date = schedule line date (EDATU) stepped back by each lead time in turn. Schedule lines before the horizon count in the first column. Each cell is colored by how the requirements falling in that column are filled: stock first, each item's own assigned orders first, then stock and unassigned orders, each in order due-date sequence, across every contract. Hover a cell for the breakdown. Sample data: edit, upload or purge the tables below.</p>
+<p class="note">Only materials on contract items (VBAP), and the components in their bills of material (STPO), are planned. Lead time = time a material must be complete before its parent: in-house production time (MARC-DZEIT) in working days on the factory calendar (wd), planned delivery time (MARC-PLIFZ) in calendar days (d). Offset = the lead times added up from delivery, so a component's need date = schedule line date (EDATU) stepped back by each lead time in turn. Schedule lines before the horizon count in the first column. Each cell is colored by how the requirements falling in that column are filled: stock first, unrestricted stock first, then the item's own assigned orders, then unassigned orders, both in order due-date sequence, across every contract. Hover a cell for the breakdown. Sample data: edit, upload or purge the tables below.</p>
 <textarea id="csvbox" readonly aria-label="CSV export"></textarea>
 
 <section>
@@ -179,7 +179,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   </div>
   <div>
     <h2>Purchase and production orders<span class="sap">EKPO · EKET · EKES · EKKN · AFKO · AFPO</span></h2>
-    <p class="lede">Open purchase order items and production orders. An order assigned to a contract item (EKKN-VBELN / VBELP for a purchase order, AFPO-KDAUF / KDPOS for a production order) only covers that item's requirements, for any material in its bill of materials. Orders are consumed in due-date sequence: requested delivery date (EKET-EINDT) or basic finish date (AFKO-GLTRP). The promise date is the vendor confirmation date (EKES-EINDT) for a purchase order, or the scheduled finish date (AFKO-GLTRS) for a production order. Leave it blank when there is none. Orders without one show purple. Requirements with no stock or order left show red.</p>
+    <p class="lede">Open purchase order items and production orders. An order assigned to a contract item (EKKN-VBELN / VBELP for a purchase order, AFPO-KDAUF / KDPOS for a production order) only covers that item's requirements, for any material in its bill of materials. Requirements use unrestricted stock first, then the item's own orders, then unassigned orders, each in due-date sequence: requested delivery date (EKET-EINDT) or basic finish date (AFKO-GLTRP). The promise date is the vendor confirmation date (EKES-EINDT) for a purchase order, or the scheduled finish date (AFKO-GLTRS) for a production order. Leave it blank when there is none. Orders without one show purple. Requirements with no stock or order left show red.</p>
     <div class="scroll" style="margin-top:12px"><table id="ords" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addord">Add order</button></div>
   </div>
@@ -396,8 +396,8 @@ function allocate(B){
   const dueKey=o=>o.due??o.prom??1e9; // order due date sequence; no due date -> promise date -> last
   for(const pid in dem){
     const pt=part(pid),ord=S.orders.filter(o=>o.part===pid).map(o=>({no:o.no,qty:Math.max(0,num(o.qty)),due:dn(o.due),prom:dn(o.prom),clin:clinIds.has(o.clin)?o.clin:''})).sort((a,b)=>dueKey(a)-dueKey(b));
-    // pools: each item's own assigned orders; shared = stock, then unassigned (stock) orders
-    const own={},shared=[{stock:true,qty:Math.max(0,num(pt.onhand))},...ord.filter(o=>!o.clin)];
+    // order of use: unrestricted plant stock, then the item's own assigned orders, then unassigned (stock) orders
+    const own={},stock=[{stock:true,qty:Math.max(0,num(pt.onhand))}],shared=ord.filter(o=>!o.clin);
     ord.filter(o=>o.clin).forEach(o=>(own[o.clin]=own[o.clin]||[]).push(o));
     const take=(pool,d,st,how)=>{for(const x of pool){if(d.left<=1e-9)break;if(x.qty<=1e-9)continue;
         const q=Math.min(d.left,x.qty);x.qty-=q;d.left-=q;
@@ -405,7 +405,7 @@ function allocate(B){
         how.push(x.stock?`${fmt(q)} from stock`:`${fmt(q)} from ${x.no}${x.clin?` (assigned to item ${S.clins.find(l=>l.id===x.clin)?.no})`:''} (${x.due!=null?'due '+fd(x.due)+', ':''}${x.prom==null?'no promise date':'promised '+fd(x.prom)})`)}};
     dem[pid].sort((a,b)=>a.need-b.need||a.ci-b.ci).forEach(d=>{
       d.left=d.qty;const st={v:0},how=[];
-      take(own[d.clin]||[],d,st,how);take(shared,d,st,how);
+      take(stock,d,st,how);take(own[d.clin]||[],d,st,how);take(shared,d,st,how);
       if(d.left>1e-9){how.push(`${fmt(d.left)} not covered by this item's orders, stock or unassigned orders`);st.v=4}
       const need=d.left;let stv=st.v;
       const c=out.get(d.key);const st2=stv;
