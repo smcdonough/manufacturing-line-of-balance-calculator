@@ -173,7 +173,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   <p class="lede" id="capSub"></p>
   <div id="capKey"><span><i style="background:color-mix(in srgb,var(--c1) 45%,transparent)"></i>Under 85% of capacity</span><span><i style="background:color-mix(in srgb,var(--c2) 60%,transparent)"></i>85–100%</span><span><i style="background:color-mix(in srgb,var(--c4) 55%,transparent)"></i>Over capacity</span></div>
   <div class="scroll"><table id="capGrid"></table></div>
-  <p class="note">Load is the run hours of every make-part requirement, for all contract lines and sales orders, that is not covered by stock: quantities on work orders go to the order's work center, uncovered quantities to the part's primary work center. Each requirement's hours are spread evenly over the working days of the part's lead time, ending on its need date. Capacity is hours per day times working days in the bucket. The line of balance itself still assumes unlimited capacity. Click a cell to see what makes up the load.</p>
+  <p class="note">Load is the hours of every make-part requirement, for all contract lines and sales orders, that is not covered by stock. A part with a routing loads each operation's work center with its setup and run hours, the operations following each other across the working days of the part's lead time, ending on its need date. A part without a routing loads its Run hrs/unit, spread evenly, on the work order's work center or else the part's primary one. Capacity is hours per day times working days in the bucket. The line of balance itself still assumes unlimited capacity. Click a cell to see what makes up the load.</p>
 </section>
 
 <section id="classic">
@@ -276,6 +276,12 @@ button.warn.armed{background:var(--red);color:var(--bg)}
     <div class="bar" style="margin-top:12px"><button class="pri" id="addasm">Add component</button></div>
   </div>
   <div>
+    <h2>Routing</h2>
+    <p class="lede">The operations that make each make part, in operation-number order, with the work center that runs each one, its setup hours (once per work order) and its run hours per unit. The work center load uses the routing; a make part without one falls back on Run hrs/unit in the item master.</p>
+    <div class="scroll" style="margin-top:12px"><table id="rtg" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="addrtg">Add operation</button></div>
+  </div>
+  <div>
     <h2>Inventory transactions</h2>
     <p class="lede">Purchase order receipts, work order completions, shipments and scrap, by transaction date. Scrap is subtracted from the part's total. Transactions are per part, not per contract, so a part on two contracts shares one actual.</p>
     <div class="bar" style="margin-top:12px"><label for="txf">Filter<select id="txf"></select></label><span class="note" id="txc"></span></div>
@@ -300,6 +306,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
       <tr><td>Shop calendar holidays</td><td>Date, Description</td><td>Working weekdays and the calendar code are set on the page.</td></tr>
       <tr><td>Item master</td><td>Part No., Description, Make/Buy, Lead Time, On Hand, Primary Vendor No., Work Center, Run Hrs/Unit</td><td>Lead time is in working days for make parts and calendar days for buy parts.</td></tr>
       <tr><td>Contract stock</td><td>Contract No., Line No., Part No., Reserved Qty</td><td>The part must be in the line's bill of materials.</td></tr>
+      <tr><td>Routing</td><td>Part No., Operation No., Description, Work Center, Setup Hrs, Run Hrs/Unit</td><td>Part No. plus Operation No. is the key. Make parts only.</td></tr>
       <tr><td>Bill of materials</td><td>Parent Part No., Component Part No., Qty Per</td><td>Qty per one parent.</td></tr>
       <tr><td>Purchase and work orders</td><td>Order No., Order Type, Part No., Vendor No., Vendor Name, Work Center, Quantity, Due Date, Promise Date, Pegged Contract No., Pegged Line No.</td><td>Order type is PO or WO. Blank pegging = unpegged order, shared by every line.</td></tr>
       <tr><td>Inventory transactions</td><td>Transaction No., Transaction Date, Part No., Transaction Type, Quantity, Reference</td><td>Types: PO Receipt, WO Completion, Shipment, Scrap. A negative quantity reverses one.</td></tr>
@@ -327,8 +334,13 @@ const VENDS=[{id:'v1',no:'200110',name:'Midwest Castings LLC',city:'Peoria, IL',
   {id:'v3',no:'200318',name:'Apex Motor Works',city:'Milwaukee, WI',country:'US'},{id:'v4',no:'200402',name:'SealTech Industries',city:'Houston, TX',country:'US'}];
 PARTS.forEach(p=>p.vendor=({d:'v1',h:'v2',i:'v3',j:'v4'})[p.id]||''); // primary vendor of buy parts
 const WCS=[{id:'w1',code:'ASSY-10',name:'Pump assembly and test',dept:'Assembly',cap:24},{id:'w2',code:'MACH-20',name:'CNC machining',dept:'Machining',cap:24},
-  {id:'w3',code:'ROT-30',name:'Rotor assembly cell',dept:'Assembly',cap:10}];
+  {id:'w3',code:'ROT-30',name:'Rotor assembly cell',dept:'Assembly',cap:14}];
 PARTS.forEach(p=>p.hrs=({a:2,b:3.5,c:1.5,e:2.5,f:1.2,g:1.6})[p.id]||0); // run hours per unit of make parts
+// routing: operations per make part [part, op, description, work center, setup hrs, run hrs/unit]
+const RTG=[['a',10,'Final assembly','w1',1,1.5],['a',20,'Run-in test','w1',0.5,0.5],['b',10,'Sub-assembly','w1',1,2],['b',20,'Leak test','w1',0.5,1.5],
+  ['c',10,'Rough mill','w2',2,0.8],['c',20,'Finish bore','w2',1,0.5],['c',30,'Inspect','w1',0,0.2],['e',10,'Press-fit','w3',0.5,1.5],['e',20,'Balance','w3',0.5,1],
+  ['f',10,'Turn','w2',1.5,0.8],['f',20,'Grind','w2',1,0.4],['g',10,'Mill blades','w2',1.5,1],['g',20,'Balance','w3',0.5,0.6]]
+  .map(([part,op,name,wc,setup,run],k)=>({id:'t'+(k+1),part,op:String(op),name,wc,setup,run}));
 PARTS.forEach(p=>p.wc=({a:'w1',b:'w1',c:'w2',e:'w3',f:'w2',g:'w2'})[p.id]||''); // primary work center of make parts
 // on hand stock and open supply orders: [qty, promise week index or null]
 // on hand stock and open orders: [qty, promise week, due week, contract item the order is assigned to ('' = stock order)]
@@ -370,7 +382,7 @@ PARTS.forEach(p=>{const tot=p.onhand,keep=Math.min(10,tot),res=p.id==='j'?tot-20
 const SORDERS=[{id:'s1',so:'SO-7001',ln:'1',cust:'u3',part:'a',qty:10,date:FRI(12),clin:'l1'},
   {id:'s2',so:'SO-7002',ln:'1',cust:'u4',part:'a',qty:6,date:FRI(12),clin:''},
   {id:'s3',so:'SO-7002',ln:'2',cust:'u4',part:'j',qty:15,date:FRI(10),clin:''}];
-const SAMPLE={alloc:'strict',customers:CUSTS,vendors:VENDS,workcenters:WCS,fcal:FCAL,start:START,bucket:'week',periods:12,review:FRI(4),view:'cum',selC:'k1',selL:'',contracts:CONS,clins:CLINS,lines:LINES,parts:PARTS,asm:ASM,orders:ORDERS,cstock:CSTOCK,sorders:SORDERS,txns};
+const SAMPLE={alloc:'strict',customers:CUSTS,vendors:VENDS,workcenters:WCS,routings:RTG,fcal:FCAL,start:START,bucket:'week',periods:12,review:FRI(4),view:'cum',selC:'k1',selL:'',contracts:CONS,clins:CLINS,lines:LINES,parts:PARTS,asm:ASM,orders:ORDERS,cstock:CSTOCK,sorders:SORDERS,txns};
 
 // ---------- helpers & state ----------
 const KEY='lob-state-v9',OLD=['lob-state-v8','lob-state-v7','lob-state-v6','lob-state-v5','lob-state-v4','lob-state-v3','lob-state-v2'];
@@ -411,7 +423,7 @@ function addSupply(s){ // earlier saves had no stock or supply orders: borrow th
   return s;
 }
 function toWC(s){ // saves from before the work center master (and before run hours)
-  (s.parts||[]).forEach(p=>{if(p.hrs==null)p.hrs=0});if(s.workcenters)return s;s.workcenters=[];(s.parts||[]).forEach(p=>{if(p.wc===undefined)p.wc=''});(s.orders||[]).forEach(o=>{if(o.wc===undefined)o.wc=''});return s;
+  (s.parts||[]).forEach(p=>{if(p.hrs==null)p.hrs=0});if(!s.routings)s.routings=[];if(s.workcenters)return s;s.workcenters=[];(s.parts||[]).forEach(p=>{if(p.wc===undefined)p.wc=''});(s.orders||[]).forEach(o=>{if(o.wc===undefined)o.wc=''});return s;
 }
 function toVend(s){ // saves from before the vendor master
   if(s.vendors)return s;s.vendors=[];(s.parts||[]).forEach(p=>{if(p.vendor===undefined)p.vendor=''});(s.orders||[]).forEach(o=>{if(o.vendor===undefined)o.vendor=''});return s;
@@ -493,7 +505,7 @@ function fixSel(){
   if(S.selL&&!units().some(l=>l.id===S.selL&&l.con===S.selC))S.selL='';
   const ids=new Set(S.clins.map(l=>l.id));if(S.lines.some(x=>!ids.has(x.clin)))S.lines=S.lines.filter(x=>ids.has(x.clin));
   S.cstock=(S.cstock||[]).filter(r=>ids.has(r.clin)&&part(r.part));
-  const wids=new Set(S.workcenters.map(w=>w.id));S.parts.forEach(p=>{if(p.wc&&!wids.has(p.wc))p.wc=''});S.orders.forEach(o=>{if(o.wc&&!wids.has(o.wc))o.wc=''});
+  const wids=new Set(S.workcenters.map(w=>w.id));S.routings=S.routings.filter(r=>S.parts.some(p=>p.id===r.part));S.routings.forEach(r=>{if(r.wc&&!wids.has(r.wc))r.wc=''});S.parts.forEach(p=>{if(p.wc&&!wids.has(p.wc))p.wc=''});S.orders.forEach(o=>{if(o.wc&&!wids.has(o.wc))o.wc=''});
   const vids=new Set(S.vendors.map(v=>v.id));S.parts.forEach(p=>{if(p.vendor&&!vids.has(p.vendor))p.vendor=''});S.orders.forEach(o=>{if(o.vendor&&!vids.has(o.vendor))o.vendor=''});
   const cids=new Set(S.customers.map(c=>c.id));S.contracts.forEach(k=>{if(k.cust&&!cids.has(k.cust))k.cust=''});(S.sorders||[]).forEach(x=>{if(x.cust&&!cids.has(x.cust))x.cust=''});
   S.sorders=(S.sorders||[]).filter(x=>part(x.part));S.sorders.forEach(x=>{if(x.clin&&!ids.has(x.clin))x.clin=''});
@@ -529,7 +541,7 @@ function allocate(B){
   const clinIds=new Set(S.clins.map(l=>l.id));
   const dueKey=o=>o.due??o.prom??1e9; // order due date sequence; no due date -> promise date -> last
   for(const pid in dem){
-    const pt=part(pid),ord=S.orders.filter(o=>o.part===pid).map(o=>({no:o.no,qty:Math.max(0,num(o.qty)),due:dn(o.due),prom:dn(o.prom),clin:clinIds.has(o.clin)?o.clin:'',vendor:o.vendor||'',wc:o.wc||'',type:pt.src==='Buy'?'Purchase order':'Work order'})).sort((a,b)=>dueKey(a)-dueKey(b));
+    const pt=part(pid),ord=S.orders.filter(o=>o.part===pid).map(o=>({no:o.no,qty:Math.max(0,num(o.qty)),oq:Math.max(0,num(o.qty)),due:dn(o.due),prom:dn(o.prom),clin:clinIds.has(o.clin)?o.clin:'',vendor:o.vendor||'',wc:o.wc||'',type:pt.src==='Buy'?'Purchase order':'Work order'})).sort((a,b)=>dueKey(a)-dueKey(b));
     // order of use: stock reserved for the line, free on-hand stock, orders pegged to the line, unpegged orders
     const res={};S.cstock.filter(r=>r.part===pid).forEach(r=>(res[r.clin]=res[r.clin]||[]).push({stock:true,res:r.clin,qty:Math.max(0,num(r.qty))}));
     const own={},stock=[{stock:true,qty:Math.max(0,num(pt.onhand))}],shared=ord.filter(o=>!o.clin);
@@ -537,7 +549,7 @@ function allocate(B){
     const take=(pool,d,st,how)=>{for(const x of pool){if(d.left<=1e-9)break;if(x.qty<=1e-9)continue;
         const q=Math.min(d.left,x.qty);x.qty-=q;d.left-=q;
         const s2=x.stock?0:x.prom==null?3:x.prom<=d.need?1:2;st.v=Math.max(st.v,s2);
-        d.takes.push({src:x.res?'Contract stock':x.stock?'Free stock':x.type,no:x.no||'',vendor:x.vendor||'',wc:x.wc||'',peg:x.res||x.clin||'',q,due:x.due,prom:x.prom,st:s2});
+        d.takes.push({src:x.res?'Contract stock':x.stock?'Free stock':x.type,no:x.no||'',oq:x.oq,vendor:x.vendor||'',wc:x.wc||'',peg:x.res||x.clin||'',q,due:x.due,prom:x.prom,st:s2});
         how.push(x.res?`${fmt(q)} from stock reserved for line ${S.clins.find(l=>l.id===x.res)?.no}`:x.stock?`${fmt(q)} from free stock`:`${fmt(q)} from ${x.no}${x.clin?` (pegged to line ${S.clins.find(l=>l.id===x.clin)?.no})`:''} (${x.due!=null?'due '+fd(x.due)+', ':''}${x.prom==null?'no promise date':'promised '+fd(x.prom)})`)}};
     dem[pid].sort((a,b)=>a.need-b.need||a.ci-b.ci).forEach(d=>{
       d.left=d.qty;const st={v:0},how=[];
@@ -704,7 +716,7 @@ function renderParts(){
     <td><select id="s-${e}" data-f="src" aria-label="Make or buy">${[['Make','Make'],['Buy','Buy']].map(([v,t])=>`<option value="${v}"${v===p.src?' selected':''}>${t}</option>`).join('')}</select></td>
     <td style="white-space:nowrap">${inp('l-'+e,'lt',p.lt,'number',`min="0" aria-label="Lead time in ${ltWD(p)?'working':'calendar'} days"`)}<span class="unit">${ltWD(p)?'wd':'d'}</span></td>
     <td>${inp('oh-'+e,'onhand',p.onhand??0,'number','min="0" aria-label="On hand quantity"')}</td>
-    <td>${p.src==='Buy'?'<span class="note" style="margin:0">Bought</span>':inp('rh-'+e,'hrs',p.hrs??0,'number','min="0" step="0.1" style="width:5em;min-width:0" aria-label="Run hours per unit"')}</td>
+    <td>${p.src==='Buy'?'<span class="note" style="margin:0">Bought</span>':opsOf(p.id).length?`<span class="note" style="margin:0" title="Sum of run hours in the routing">${fmt(Math.round(opsOf(p.id).reduce((a,o)=>a+num(o.run),0)*100)/100)} (routing)</span>`:inp('rh-'+e,'hrs',p.hrs??0,'number','min="0" step="0.1" style="width:5em;min-width:0" aria-label="Run hours per unit"')}</td>
     <td>${p.src==='Buy'?`<select id="pv-${e}" data-f="vendor" aria-label="Primary vendor">${vendOpts(p.vendor)}</select>`:`<select id="pw-${e}" data-f="wc" aria-label="Primary work center">${wcOpts(p.wc)}</select>`}</td>
     <td class="note" style="margin:0">${on.length?esc(on.join(', ')):'No'}</td>
     <td class="note" style="margin:0">${used.length?esc(used.join(', ')):'Not a component'}</td>
@@ -718,6 +730,18 @@ function renderAsm(){
     <td><select id="ap-${e}" data-f="parent" aria-label="Parent part">${partOpts(a.parent,descendants(a.child))}</select></td>
     <td><select id="ac-${e}" data-f="child" aria-label="Component">${partOpts(a.child,ancestors(a.parent))}</select></td>
     <td>${inp('aq-'+e,'qty',a.qty,'number','min="0" aria-label="Quantity per parent"')}</td>${del('Remove component')}</tr>`}).join('')+'</tbody>';
+}
+function renderRtg(){
+  const pos=new Map(partOrder().map((p,k)=>[p.id,k])),make=new Set(S.parts.filter(p=>p.src!=='Buy').map(p=>p.id));
+  const list=[...S.routings].sort((a,b)=>(pos.get(a.part)??1e9)-(pos.get(b.part)??1e9)||num(a.op)-num(b.op));
+  $('rtg').innerHTML=`<thead><tr>${H('Part No.')}${H('Operation')}${H('Description')}${H('Work center')}${H('Setup hrs')}${H('Run hrs/unit')}<th></th></tr></thead><tbody>`+
+   (list.map(r=>{const e=esc(r.id);return `<tr data-id="${e}">
+    <td><select id="tp-${e}" data-f="part" aria-label="Part">${partOpts(r.part,null,make)}</select></td>
+    <td>${inp('to-'+e,'op',r.op,'text','style="width:4.5em;min-width:0" aria-label="Operation number"')}</td>
+    <td>${inp('tn-'+e,'name',r.name||'','text','aria-label="Operation description"')}</td>
+    <td><select id="tw-${e}" data-f="wc" aria-label="Work center">${wcOpts(r.wc)}</select></td>
+    <td>${inp('ts-'+e,'setup',r.setup??0,'number','min="0" step="0.1" style="width:5em;min-width:0" aria-label="Setup hours"')}</td>
+    <td>${inp('tr-'+e,'run',r.run??0,'number','min="0" step="0.1" style="width:5em;min-width:0" aria-label="Run hours per unit"')}</td>${del('Delete operation')}</tr>`}).join('')||`<tr><td colspan="7" class="note">No routings.</td></tr>`)+'</tbody>';
 }
 function renderSO(){
   const lab=l=>`${con(l.con)?.no||'?'} / ${l.no} · ${part(l.part)?.pn||''}`;
@@ -785,7 +809,7 @@ function renderCal(){
   const BK=buckets(),w=wdCount(BK[0].s,BK[BK.length-1].e),t=BK[BK.length-1].e-BK[0].s+1;
   $('calSum').textContent=`${w} working days in the ${t} days shown in the grid (${fd(BK[0].s)} to ${fd(BK[BK.length-1].e)}).${anyWD()?'':' No weekday is ticked, so every day counts as a working day.'}`;
 }
-function all(){fixSel();renderCal();renderCust();renderVend();renderWC();renderCons();renderClins();renderSched();renderParts();renderOrds();renderSO();renderCstock();renderAsm();renderTx();render()}
+function all(){fixSel();renderCal();renderCust();renderVend();renderWC();renderCons();renderClins();renderSched();renderParts();renderOrds();renderSO();renderCstock();renderAsm();renderRtg();renderTx();render()}
 // re-render a table while keeping the caret in the field being typed in
 function keep(fn){const a=document.activeElement,id=a?.id,pos=a?.selectionStart;fn();const el=id&&$(id);if(el&&el!==document.activeElement){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
 
@@ -805,6 +829,9 @@ bind('cons','contracts',()=>{keep(()=>{renderClins();renderParts()});render()},a
 bind('clins','clins',f=>{if(f==='no')keep(()=>{renderSched();renderParts()});render()},all,['qty','price']);
 bind('parts','parts',f=>{if(f==='name'||f==='pn')keep(()=>{renderParts();renderClins();renderAsm();renderTx();renderOrds()});render()},all,['lt','onhand','hrs']);
 bind('asm','asm',()=>render(),all,['qty']);
+bind('rtg','routings',f=>{keep(renderParts);render()},all,['setup','run']);
+$('addrtg').onclick=()=>{const pt=S.parts.find(p=>p.src!=='Buy');if(!pt)return;push(true);const id=uid('t'),mx=opsOf(pt.id).reduce((m,o)=>Math.max(m,num(o.op)),0);
+  S.routings.push({id,part:pt.id,op:String(mx+10),name:'New operation',wc:pt.wc||'',setup:0,run:0});all();$('tn-'+id)?.select()};
 bind('sord','sorders',f=>{if(f==='so'||f==='ln')keep(()=>render());else render()},(f,x)=>{
   if(f==='clin'&&x.clin){const l=S.clins.find(y=>y.id===x.clin);if(l)x.part=l.part}
   if(f==='part'&&x.clin){const l=S.clins.find(y=>y.id===x.clin);if(l&&l.part!==x.part)x.clin=''}
@@ -824,12 +851,13 @@ $('txns').addEventListener('change',e=>{if(e.target.dataset.f==='date')renderTx(
 const delRow=(tbl,fn)=>$(tbl).addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;push(true);fn(e.target.closest('tr').dataset.id);all()});
 delRow('cons',id=>{S.contracts=S.contracts.filter(k=>k.id!==id);S.clins=S.clins.filter(l=>l.con!==id)});
 delRow('clins',id=>{S.clins=S.clins.filter(l=>l.id!==id)});
-delRow('parts',id=>{S.parts=S.parts.filter(p=>p.id!==id);S.asm=S.asm.filter(a=>a.parent!==id&&a.child!==id);S.txns=S.txns.filter(x=>x.part!==id);S.orders=S.orders.filter(o=>o.part!==id);S.cstock=S.cstock.filter(r=>r.part!==id);S.sorders=S.sorders.filter(x=>x.part!==id);S.clins=S.clins.filter(l=>l.part!==id)});
+delRow('parts',id=>{S.parts=S.parts.filter(p=>p.id!==id);S.routings=S.routings.filter(r=>r.part!==id);S.asm=S.asm.filter(a=>a.parent!==id&&a.child!==id);S.txns=S.txns.filter(x=>x.part!==id);S.orders=S.orders.filter(o=>o.part!==id);S.cstock=S.cstock.filter(r=>r.part!==id);S.sorders=S.sorders.filter(x=>x.part!==id);S.clins=S.clins.filter(l=>l.part!==id)});
 delRow('ords',id=>{S.orders=S.orders.filter(o=>o.id!==id)});
 delRow('wcs',id=>{S.workcenters=S.workcenters.filter(w=>w.id!==id)});
 delRow('vends',id=>{S.vendors=S.vendors.filter(v=>v.id!==id)});
 delRow('custs',id=>{S.customers=S.customers.filter(c=>c.id!==id)});
 delRow('asm',id=>{S.asm=S.asm.filter(a=>a.id!==id)});
+delRow('rtg',id=>{S.routings=S.routings.filter(r=>r.id!==id)});
 delRow('sord',id=>{S.sorders=S.sorders.filter(x=>x.id!==id)});
 delRow('cstock',id=>{S.cstock=S.cstock.filter(r=>r.id!==id)});
 
@@ -939,15 +967,22 @@ function niceTicks(max){const raw=max/5,mag=Math.pow(10,Math.floor(Math.log10(ra
 // Work center load: run hours of make-part requirements not covered by stock, spread over the working days of the
 // part's lead time ending on the need date. Work orders load their own work center; uncovered quantity loads the part's.
 const fmtH=v=>fmt(Math.round(v*10)/10);
+const opsOf=pid=>S.routings.filter(r=>r.part===pid).sort((a,b)=>num(a.op)-num(b.op)||String(a.op).localeCompare(b.op));
 function capLoad(BK,AL){
   const L=new Map(),get=(w,i)=>{const k=w+'|'+i;if(!L.has(k))L.set(k,{h:0,items:[]});return L.get(k)};
   const bAt=x=>{if(x<BK[0].s||x>BK[BK.length-1].e)return -1;for(let i=0;i<BK.length;i++)if(x<=BK[i].e)return i;return -1};
-  for(const [ek,evs] of AL.ev)for(const d of evs){const pt=part(d.pid);if(!pt||pt.src==='Buy'||!(num(pt.hrs)>0))continue;
-    const pcs=[...d.takes.filter(x=>x.src==='Work order').map(x=>({wc:x.wc||pt.wc||'',q:x.q,no:x.no})),...(d.short>1e-9?[{wc:pt.wc||'',q:d.short,no:''}]:[])];
+  for(const [ek,evs] of AL.ev)for(const d of evs){const pt=part(d.pid);if(!pt||pt.src==='Buy')continue;const ops=opsOf(pt.id);if(!ops.length&&!(num(pt.hrs)>0))continue;
+    const pcs=[...d.takes.filter(x=>x.src==='Work order').map(x=>({wc:x.wc||pt.wc||'',q:x.q,no:x.no,share:x.oq>0?x.q/x.oq:1})),...(d.short>1e-9?[{wc:pt.wc||'',q:d.short,no:'',share:1}]:[])];
     if(!pcs.length)continue;const lt=Math.max(0,Math.round(num(pt.lt))),days=[];
-    if(lt){for(let x=subWD(d.need,lt);x<d.need;x++)if(isWork(x))days.push(x)}if(!days.length)days.push(d.need);
-    pcs.forEach(pc=>{const H=pc.q*num(pt.hrs),per=H/days.length,acc=new Map();days.forEach(x=>{const i=bAt(x);if(i>=0)acc.set(i,(acc.get(i)||0)+per)});
-      acc.forEach((h,i)=>{const c=get(pc.wc,i);c.h+=h;c.items.push({d,pt,no:pc.no,q:pc.q,tot:H,h,ek})})})}
+    if(lt){for(let x=subWD(d.need,lt);x<d.need;x++)if(isWork(x))days.push(x)}if(!days.length)days.push(d.need);const n=days.length;
+    pcs.forEach(pc=>{
+      // with a routing each operation loads its own work center, in operation sequence across the lead time;
+      // setup is charged once per work order (shared by the quantity taken from it) or once per uncovered requirement
+      const parts=ops.length?ops.map(o=>({wc:o.wc||pc.wc,op:o,h:num(o.setup)*pc.share+num(o.run)*pc.q})):[{wc:pc.wc,op:null,h:num(pt.hrs)*pc.q}];
+      const T=parts.reduce((a,x)=>a+x.h,0);if(T<=1e-9)return;let f=0;
+      parts.forEach(x=>{const f0=f,f1=f+x.h/T;f=f1;if(x.h<=1e-9)return;const acc=new Map();
+        for(let k=0;k<n;k++){const ov=Math.min(f1,(k+1)/n)-Math.max(f0,k/n);if(ov<=1e-12)continue;const i=bAt(days[k]);if(i>=0)acc.set(i,(acc.get(i)||0)+x.h*ov/(f1-f0))}
+        acc.forEach((h,i)=>{const c=get(x.wc,i);c.h+=h;c.items.push({d,pt,no:pc.no,q:pc.q,tot:x.h,h,ek,op:x.op})})})})}
   return L;
 }
 function renderCap(BK,AL,rn){
@@ -958,8 +993,8 @@ function renderCap(BK,AL,rn){
     return `<td class="${u>1+1e-9?'u2':u>=.85?'u1':'u0'}" data-w="${esc(w.id)}|${i}" tabindex="0" title="${esc(`${w.code}: ${fmtH(c.h)} h of ${fmtH(C)} h capacity`)}">${fmtH(c.h)} h<small>${C?Math.round(u*100)+'%':'no capacity'}</small></td>`};
   $('capGrid').innerHTML=`<thead><tr><th scope="col" style="text-align:left">Work center</th><th scope="col">Capacity<br>h/day</th>${BK.map((b,i)=>`<th scope="col"${i===r?' class="rv"':''}>${esc(bText(b))}</th>`).join('')}</tr></thead><tbody>`+
     (rows.length?rows.map(w=>`<tr><th scope="row">${esc(`${w.code} ${w.name||''}`.trim())}</th><td>${w.id?fmtH(num(w.cap)):''}</td>${BK.map((b,i)=>cell(w,i)).join('')}</tr>`).join(''):`<tr><td colspan="${BK.length+2}" class="note" style="text-align:left">No work centers. Add them in the work center master.</td></tr>`)+'</tbody>';
-  const hrs=S.parts.some(p=>p.src!=='Buy'&&num(p.hrs)>0);
-  $('capSub').textContent=!hrs?'No make part has run hours yet. Enter Run hrs/unit in the item master to see work center load.':
+  const hrs=S.parts.some(p=>p.src!=='Buy'&&(num(p.hrs)>0||opsOf(p.id).length));
+  $('capSub').textContent=!hrs?'No make part has a routing or run hours yet. Add routings, or Run hrs/unit in the item master, to see work center load.':
     worst&&worst.u>1+1e-9?`${worst.w.code} is the most overloaded: ${Number.isFinite(worst.u)?Math.round(worst.u*100)+'% of capacity':'load with no capacity'} in ${bText(worst.b)}. Hours needed in each bucket to keep every contract line on its line of balance.`:
     'Every work center is within capacity across the horizon. Hours needed in each bucket to keep every contract line on its line of balance.';
 }
@@ -970,9 +1005,9 @@ function openCap(id){
   $('cellDlgT').textContent=`${w.code} ${w.name||''}`.trim();
   $('cellDlgS').innerHTML=`Work center load · ${S.bucket==='week'?esc(bText(b).split(' ')[0])+', ':''}${esc(fd(b.s))}${b.e>b.s?' – '+esc(fd(b.e)):''} · Load <b>${fmtH(c.h)} h</b> of ${fmtH(C)} h capacity${C?` (${Math.round(c.h/C*100)}%)`:''}`;
   const it=[...c.items].sort((a,z)=>a.d.need-z.d.need);
-  $('cellDlgB').innerHTML=`<h3>What makes up the load</h3><table><thead><tr><th>Part</th><th>Demand from</th><th>Need date</th><th>Order</th><th class="n">Quantity</th><th class="n">Run h/unit</th><th class="n">Total hours</th><th class="n">Hours in this bucket</th></tr></thead><tbody>`+
-    it.map(x=>`<tr><td>${esc(x.pt.pn)} ${esc(x.pt.name||'')}</td><td>${esc(lineTxt(x.ek))}</td><td>${esc(fd(x.d.need))}</td><td>${x.no?esc(x.no):'<span class="note" style="margin:0">Not yet ordered</span>'}</td><td class="n">${fmt(x.q)}</td><td class="n">${fmtH(num(x.pt.hrs))}</td><td class="n">${fmtH(x.tot)}</td><td class="n">${fmtH(x.h)}</td></tr>`).join('')+
-    `</tbody><tfoot><tr><td colspan="7">Total</td><td class="n">${fmtH(c.h)}</td></tr></tfoot></table><p class="note">Each requirement's hours are spread evenly over the working days of the part's lead time ending on its need date; this bucket gets the share that falls in it.</p>`;
+  $('cellDlgB').innerHTML=`<h3>What makes up the load</h3><table><thead><tr><th>Part</th><th>Demand from</th><th>Need date</th><th>Operation</th><th>Order</th><th class="n">Quantity</th><th class="n">Hours</th><th class="n">Hours in this bucket</th></tr></thead><tbody>`+
+    it.map(x=>`<tr><td>${esc(x.pt.pn)} ${esc(x.pt.name||'')}</td><td>${esc(lineTxt(x.ek))}</td><td>${esc(fd(x.d.need))}</td><td>${x.op?esc(`${x.op.op} ${x.op.name||''}`.trim()):'<span class="note" style="margin:0">No routing</span>'}</td><td>${x.no?esc(x.no):'<span class="note" style="margin:0">Not yet ordered</span>'}</td><td class="n">${fmt(x.q)}</td><td class="n">${fmtH(x.tot)}</td><td class="n">${fmtH(x.h)}</td></tr>`).join('')+
+    `</tbody><tfoot><tr><td colspan="7">Total</td><td class="n">${fmtH(c.h)}</td></tr></tfoot></table><p class="note">Each requirement's hours are spread over the working days of the part's lead time, ending on its need date; with a routing, each operation takes its share of those days in operation sequence. Hours = setup (once per work order, shared by the quantity taken from it, or once per uncovered requirement) plus run hours times quantity.</p>`;
   const dlg=$('cellDlg');if(!dlg.open)dlg.showModal();$('cellDlgX').focus();
 }
 $('capGrid').addEventListener('click',e=>{const t=e.target.closest('td[data-w]');if(t)openCap(t.dataset.w)});
@@ -1099,6 +1134,7 @@ const ALIAS={
   ords:{orderno:'AUFNR',order:'AUFNR',ordernumber:'AUFNR',partno:'MATNR',part:'MATNR',partnumber:'MATNR',quantity:'MENGE',qty:'MENGE',duedate:'GLTRP',promisedate:'GLTRS',vendorno:'VEND',vendor:'VEND',vendorname:'VENDNAME',supplierno:'VEND',supplier:'VEND',workcenter:'WC',workcentre:'WC',peggedcontractno:'KDAUF',peggedlineno:'KDPOS'},
   sorders:{sono:'SO',salesorderno:'SO',salesorder:'SO',salesordernumber:'SO',lineno:'LN',line:'LN',solineno:'LN',customerno:'CUST',customernumber:'CUST',customer:'CUST',customername:'CUSTNAME',partno:'MATNR',part:'MATNR',partnumber:'MATNR',quantity:'QTY',qty:'QTY',deliverydate:'DATE',date:'DATE',duedate:'DATE',contractno:'VBELN',contractlineno:'POSNR'},
   cstock:{contractno:'VBELN',contract:'VBELN',lineno:'POSNR',line:'POSNR',partno:'MATNR',part:'MATNR',partnumber:'MATNR',reservedqty:'QTY',quantity:'QTY',qty:'QTY'},
+  rtg:{partno:'MATNR',part:'MATNR',partnumber:'MATNR',operationno:'OP',operation:'OP',operationnumber:'OP',opno:'OP',op:'OP',description:'NAME',operationdescription:'NAME',workcenter:'WC',workcentre:'WC',setuphrs:'SETUP',setuphours:'SETUP',setup:'SETUP',runhrsunit:'RUN',runhoursunit:'RUN',runhrs:'RUN',runhours:'RUN',runhoursperunit:'RUN',run:'RUN'},
   asm:{parentpartno:'MATNR',parentpart:'MATNR',parent:'MATNR',componentpartno:'IDNRK',componentpart:'IDNRK',component:'IDNRK',qtyper:'MENGE',quantity:'MENGE',qty:'MENGE'},
   txns:{transactionno:'MBLNR',transactiondate:'BUDAT',date:'BUDAT',partno:'MATNR',part:'MATNR',partnumber:'MATNR',transactiontype:'TTYPE',type:'TTYPE',quantity:'MENGE',qty:'MENGE',reference:'XBLNR'}
 };
@@ -1163,7 +1199,7 @@ const IO={
       else if(!seen.has(key)){x.qty=0;seen.add(key);t.upd++}
       x.qty+=q})}},
   parts:{label:'parts',cols:'Part No. (required), Description, Make/Buy, Lead Time (working days for make, calendar days for buy), On Hand, Primary Vendor No., Work Center, Run Hrs/Unit (make parts)',cascade:'and every contract line, BOM row, order and transaction that uses them',
-    purge(){S.parts=[];S.asm=[];S.orders=[];S.cstock=[];S.sorders=[];S.txns=[];S.clins=[]},
+    purge(){S.parts=[];S.routings=[];S.asm=[];S.orders=[];S.cstock=[];S.sorders=[];S.txns=[];S.clins=[]},
     load(R,t){R.forEach(r=>{if(!r.MATNR)return t.skip('no part number');let p=findPart(r.MATNR);
       if(!p){p={id:uid('p'),pn:r.MATNR,name:'',src:'Make',lt:0,onhand:0};S.parts.push(p);t.add++}else t.upd++;
       if('MAKTX' in r)p.name=r.MAKTX;
@@ -1207,6 +1243,13 @@ const IO={
       let x=S.cstock.find(y=>y.clin===l.id&&y.part===pt.id);
       if(!x){x={id:uid('r'),clin:l.id,part:pt.id,qty:0};S.cstock.push(x);t.add++}else t.upd++;
       x.qty=pnum(r.QTY,x.qty)})}},
+  rtg:{label:'routing operations',cols:'Part No. (required), Operation No. (required), Description, Work Center, Setup Hrs, Run Hrs/Unit',cascade:'',
+    purge(){S.routings=[]},
+    load(R,t){R.forEach(r=>{const pt=findPart(r.MATNR);if(!pt)return t.skip(`part ${r.MATNR||'(blank)'} not found`);if(pt.src==='Buy')return t.skip(`${pt.pn} is a buy part`);
+      const op=String(r.OP||'').trim();if(!op)return t.skip('no operation number');
+      let x=S.routings.find(y=>y.part===pt.id&&nz(y.op)===nz(op));
+      if(!x){x={id:uid('t'),part:pt.id,op,name:'',wc:'',setup:0,run:0};S.routings.push(x);t.add++}else t.upd++;
+      if('NAME' in r)x.name=r.NAME;if('WC' in r)x.wc=wcFor(r.WC,t);if('SETUP' in r)x.setup=pnum(r.SETUP);if('RUN' in r)x.run=pnum(r.RUN)})}},
   asm:{label:'BOM rows',cols:'Parent Part No., Component Part No., Qty Per',cascade:'',
     purge(){S.asm=[]},
     load(R,t){R.forEach(r=>{const h=findPart(r.MATNR),c=findPart(r.IDNRK);
@@ -1239,11 +1282,12 @@ const EX={
     const v=part(o.part)?.src==='Buy'?vendOf(o.vendor):null;return [o.no,part(o.part)?.src==='Buy'?'PO':'WO',pn(o.part),v?.no||'',v?.name||'',part(o.part)?.src==='Buy'?'':wcOf(o.wc)?.code||'',num(o.qty),o.due||'',o.prom||'',l?conNo(l.con):'',l?l.no:'']})],
   sorders:()=>[['SO No.','Line No.','Customer No.','Customer Name','Part No.','Quantity','Delivery Date','Contract No.','Contract Line No.'],...S.sorders.map(x=>{const l=clinOf(x.clin);return [x.so,x.ln,custOf(x.cust)?.no||'',custOf(x.cust)?.name||'',pn(x.part),num(x.qty),x.date||'',l?conNo(l.con):'',l?l.no:'']})],
   cstock:()=>[['Contract No.','Line No.','Part No.','Reserved Qty'],...S.cstock.filter(r=>clinOf(r.clin)).map(r=>{const l=clinOf(r.clin);return [conNo(l.con),l.no,pn(r.part),num(r.qty)]})],
+  rtg:()=>[['Part No.','Operation No.','Description','Work Center','Setup Hrs','Run Hrs/Unit'],...[...S.routings].sort((a,b)=>pn(a.part).localeCompare(pn(b.part))||num(a.op)-num(b.op)).map(r=>[pn(r.part),r.op,r.name||'',wcOf(r.wc)?.code||'',num(r.setup),num(r.run)])],
   asm:()=>[['Parent Part No.','Component Part No.','Qty Per'],...S.asm.map(a=>[pn(a.parent),pn(a.child),num(a.qty)])],
   txns:()=>[['Transaction No.','Transaction Date','Part No.','Transaction Type','Quantity','Reference'],...[...S.txns].sort((a,b)=>String(a.date).localeCompare(b.date)).map(x=>
     [x.mblnr||'',x.date,pn(x.part),{Receipt:'PO Receipt',Completion:'WO Completion',Shipment:'Shipment',Scrap:'Scrap'}[x.kind]||x.kind,num(x.qty),x.ref||''])]
 };
-const hostBar=k=>k==='sched'?$('bar-sched'):$({wcs:'addwc',vends:'addvend',custs:'addcust',sorders:'addso',hols:'addhol',cons:'addcon',clins:'addclin',parts:'addpart',ords:'addord',cstock:'addcstock',asm:'addasm',txns:'addtx'}[k]).parentElement;
+const hostBar=k=>k==='sched'?$('bar-sched'):$({wcs:'addwc',vends:'addvend',custs:'addcust',sorders:'addso',hols:'addhol',cons:'addcon',clins:'addclin',parts:'addpart',ords:'addord',cstock:'addcstock',asm:'addasm',rtg:'addrtg',txns:'addtx'}[k]).parentElement;
 Object.entries(IO).forEach(([k,c])=>{
   const bar=hostBar(k);
   bar.insertAdjacentHTML('beforeend',`<button id="up-${k}">Upload file</button><input type="file" id="f-${k}" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden aria-label="Upload ${c.label}"><button id="cp-${k}">Copy CSV</button><button class="warn" id="pg-${k}">Purge</button><span class="io-st" id="st-io-${k}" role="status"></span>`);

@@ -29,7 +29,7 @@ The algorithm reads these tables. Master data changes rarely; the rest is the de
 | Contract stock | Contract line, part, reserved qty | 4 Allocation |
 | Purchase and work orders | Part, quantity, due date, promise date, optional pegged contract line | 4 Allocation |
 | Inventory transactions | Part, date, type, quantity | 6 Progress |
-| Customer master, Vendor master, Work center master, Contracts | Names, links and work center capacity | Not used in the calculation |
+| Customer master, Vendor master, Work center master, Routing, Contracts | Names, links and work center capacity | Not used in the line of balance; work centers and routings feed the work center load (step 7) |
 
 Page settings complete the inputs: horizon start, bucket size (day, week or month), number of buckets (1 to 120), status date, and cumulative or per-bucket view.
 
@@ -129,14 +129,15 @@ At the status date, each part’s actual is compared with its required quantity.
 
 ## Step 7: Load the work centers
 
-After allocation, every make-part requirement that is not covered by stock must be built. Its run hours are the quantity times the part's **Run hrs/unit** in the item master.
+After allocation, every make-part requirement that is not covered by stock must be built. The quantity to build comes in pieces: quantity taken from a work order, and quantity with no supply.
 
-- Quantity covered by a work order loads that order's work center; uncovered quantity loads the part's primary work center (or "No work center").
-- The hours are spread evenly over the working days of the part's lead time, ending the day before the need date (on the need date itself if the lead time is zero). Each bucket gets the share that falls in it; days outside the horizon are dropped.
+- **Part with a routing:** each operation loads its own work center with setup hours plus run hours times the quantity. Setup is charged once per work order, shared in proportion to the quantity each requirement takes from it, and once in full for an uncovered quantity.
+- **Part without a routing:** the item master's Run hrs/unit times the quantity loads the work order's work center, or else the part's primary work center (or "No work center").
+- **Timing:** the hours are spread over the working days of the part's lead time, ending the day before the need date (on the need date itself if the lead time is zero). With a routing the operations follow each other in operation-number order: each takes a share of those days in proportion to its hours. Each bucket gets the share that falls in it; days outside the horizon are dropped.
 - Capacity in a bucket is the work center's hours per day times the shop-calendar working days in it.
-- Cells are colored under 85%, 85–100% and over 100% of capacity. Clicking a cell lists the requirements behind its hours.
+- Cells are colored under 85%, 85–100% and over 100% of capacity. Clicking a cell lists the requirements and operations behind its hours.
 
-Load covers all contract lines and sales orders, whatever line is selected. It is a report only: the line of balance still assumes unlimited capacity and does not move work to fit.
+Load covers all contract lines and sales orders, whatever line is selected. It is a report only: the line of balance still assumes unlimited capacity and does not move work to fit. Routing operations do not change lead times; the part's lead time in the item master still sets the offset.
 
 ## Worked example: the electric motor on C-1042 line 1
 

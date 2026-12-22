@@ -12,8 +12,10 @@ beyond Google Fonts.
 - **Table maintenance page:** the table editors (edit, upload, copy CSV,
   purge) and the field reference are on their own page, `index.html#tables`,
   linked from the main page and linking to the data model below.
+- **Routing:** operations per make part with work center, setup hours and
+  run hours per unit.
 - **Work center load:** hours per work center and time bucket against
-  capacity, from run hours per unit on make parts.
+  capacity, from the routings (or run hours per unit on parts without one).
 - **Work center master:** make parts name a primary work center and work
   orders name their work center (capacity recorded for reference only).
 - **Vendor master:** buy parts name a primary vendor and purchase orders
@@ -43,7 +45,7 @@ beyond Google Fonts.
 
 How the calculation works, step by step: [docs/lob-algorithm.md](docs/lob-algorithm.md).
 
-Tables: Customer master, Vendor master, Work center master, Contracts, Contract lines, Delivery schedule, Sales orders, Shop calendar,
+Tables: Customer master, Vendor master, Work center master, Routing, Contracts, Contract lines, Delivery schedule, Sales orders, Shop calendar,
 Item master, Contract stock, Bill of materials, Purchase and work orders, Inventory
 transactions.
 
@@ -61,6 +63,8 @@ erDiagram
     VENDOR_MASTER |o--o{ ITEM_MASTER : "primary vendor of (buy parts)"
     WORK_CENTER_MASTER |o--o{ ITEM_MASTER : "primary work center of (make parts)"
     WORK_CENTER_MASTER |o--o{ PURCHASE_AND_WORK_ORDERS : "runs (work orders)"
+    ITEM_MASTER ||--o{ ROUTING : "made by operations (make parts)"
+    WORK_CENTER_MASTER |o--o{ ROUTING : "runs operation"
     VENDOR_MASTER |o--o{ PURCHASE_AND_WORK_ORDERS : "supplies (purchase orders)"
     CUSTOMER_MASTER ||--o{ SALES_ORDERS : places
     CONTRACTS ||--o{ CONTRACT_LINES : contains
@@ -134,6 +138,14 @@ erDiagram
         string work_center FK "make parts, optional"
         number run_hours_per_unit "make parts"
     }
+    ROUTING {
+        string part_no PK,FK
+        string operation_no PK
+        string description
+        string work_center FK
+        number setup_hours
+        number run_hours_per_unit
+    }
     BILL_OF_MATERIALS {
         string parent_part_no PK,FK
         string component_part_no PK,FK
@@ -188,14 +200,15 @@ Copy CSV writes the same headers that Upload file reads.
 | 3 | Work center master | — |
 | 4 | Shop calendar holidays | — (working weekdays are set on the page) |
 | 5 | Item master | Vendor master (primary vendor), Work center master (primary work center) |
-| 6 | Bill of materials | Item master |
-| 7 | Contracts | Customer master |
-| 8 | Contract lines | Contracts, Item master |
-| 9 | Delivery schedule | Contract lines |
-| 10 | Sales orders | Customer master, Item master, Contract lines (optional) |
-| 11 | Contract stock | Contract lines, Item master, Bill of materials |
-| 12 | Purchase and work orders | Item master, Vendor master, Work center master, Contract lines and Bill of materials (for pegging) |
-| 13 | Inventory transactions | Item master |
+| 6 | Routing | Item master, Work center master |
+| 7 | Bill of materials | Item master |
+| 8 | Contracts | Customer master |
+| 9 | Contract lines | Contracts, Item master |
+| 10 | Delivery schedule | Contract lines |
+| 11 | Sales orders | Customer master, Item master, Contract lines (optional) |
+| 12 | Contract stock | Contract lines, Item master, Bill of materials |
+| 13 | Purchase and work orders | Item master, Vendor master, Work center master, Contract lines and Bill of materials (for pegging) |
+| 14 | Inventory transactions | Item master |
 
 Purging a table also clears what depends on it: purging the item master
 clears contract lines, BOM rows, sales orders, contract stock, orders and
