@@ -9,6 +9,8 @@ beyond Google Fonts.
   of a part that must be finished to meet the contract line's delivery
   schedule, offset by cumulative lead time.
 - **Customer master:** contracts and sales orders pick their customer from it.
+- **Work center master:** make parts name a primary work center and work
+  orders name their work center (capacity recorded for reference only).
 - **Vendor master:** buy parts name a primary vendor and purchase orders
   name their vendor.
 - **Sales orders:** firm customer orders, one row per line. A line against a
@@ -36,7 +38,7 @@ beyond Google Fonts.
 
 How the calculation works, step by step: [docs/lob-algorithm.md](docs/lob-algorithm.md).
 
-Tables: Customer master, Vendor master, Contracts, Contract lines, Delivery schedule, Sales orders, Shop calendar,
+Tables: Customer master, Vendor master, Work center master, Contracts, Contract lines, Delivery schedule, Sales orders, Shop calendar,
 Item master, Contract stock, Bill of materials, Purchase and work orders, Inventory
 transactions.
 
@@ -52,6 +54,8 @@ link between tables changes.
 erDiagram
     CUSTOMER_MASTER ||--o{ CONTRACTS : "buys under"
     VENDOR_MASTER |o--o{ ITEM_MASTER : "primary vendor of (buy parts)"
+    WORK_CENTER_MASTER |o--o{ ITEM_MASTER : "primary work center of (make parts)"
+    WORK_CENTER_MASTER |o--o{ PURCHASE_AND_WORK_ORDERS : "runs (work orders)"
     VENDOR_MASTER |o--o{ PURCHASE_AND_WORK_ORDERS : "supplies (purchase orders)"
     CUSTOMER_MASTER ||--o{ SALES_ORDERS : places
     CONTRACTS ||--o{ CONTRACT_LINES : contains
@@ -79,6 +83,12 @@ erDiagram
         string name
         string city
         string country
+    }
+    WORK_CENTER_MASTER {
+        string work_center PK
+        string description
+        string department
+        number capacity_hours_per_day
     }
     CONTRACTS {
         string contract_no PK
@@ -116,6 +126,7 @@ erDiagram
         number lead_time "working days (make) or calendar days (buy)"
         number on_hand "free stock"
         string primary_vendor_no FK "buy parts, optional"
+        string work_center FK "make parts, optional"
     }
     BILL_OF_MATERIALS {
         string parent_part_no PK,FK
@@ -133,6 +144,7 @@ erDiagram
         string order_type "PO or WO"
         string part_no FK
         string vendor_no FK "purchase orders, optional"
+        string work_center FK "work orders, optional"
         number quantity
         date due_date
         date promise_date "blank = none"
@@ -167,19 +179,21 @@ Copy CSV writes the same headers that Upload file reads.
 |---|---|---|
 | 1 | Customer master | — |
 | 2 | Vendor master | — |
-| 3 | Shop calendar holidays | — (working weekdays are set on the page) |
-| 4 | Item master | Vendor master (primary vendor) |
-| 5 | Bill of materials | Item master |
-| 6 | Contracts | Customer master |
-| 7 | Contract lines | Contracts, Item master |
-| 8 | Delivery schedule | Contract lines |
-| 9 | Sales orders | Customer master, Item master, Contract lines (optional) |
-| 10 | Contract stock | Contract lines, Item master, Bill of materials |
-| 11 | Purchase and work orders | Item master, Vendor master, Contract lines and Bill of materials (for pegging) |
-| 12 | Inventory transactions | Item master |
+| 3 | Work center master | — |
+| 4 | Shop calendar holidays | — (working weekdays are set on the page) |
+| 5 | Item master | Vendor master (primary vendor), Work center master (primary work center) |
+| 6 | Bill of materials | Item master |
+| 7 | Contracts | Customer master |
+| 8 | Contract lines | Contracts, Item master |
+| 9 | Delivery schedule | Contract lines |
+| 10 | Sales orders | Customer master, Item master, Contract lines (optional) |
+| 11 | Contract stock | Contract lines, Item master, Bill of materials |
+| 12 | Purchase and work orders | Item master, Vendor master, Work center master, Contract lines and Bill of materials (for pegging) |
+| 13 | Inventory transactions | Item master |
 
 Purging a table also clears what depends on it: purging the item master
 clears contract lines, BOM rows, sales orders, contract stock, orders and
 transactions; purging contracts clears their lines and deliveries; purging
 customers leaves contracts and sales orders with no customer; purging
-vendors leaves parts and purchase orders with no vendor.
+vendors leaves parts and purchase orders with no vendor; purging work
+centers leaves parts and work orders with no work center.

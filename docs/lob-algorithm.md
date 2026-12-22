@@ -16,7 +16,7 @@ A second output, **Progress against the line**, compares actual completions with
 
 ## Inputs
 
-The algorithm reads twelve tables. Master data changes rarely; the rest is the demand, supply and progress being planned.
+The algorithm reads these tables. Master data changes rarely; the rest is the demand, supply and progress being planned.
 
 | Table | Fields the algorithm uses | Used in step |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ The algorithm reads twelve tables. Master data changes rarely; the rest is the d
 | Contract stock | Contract line, part, reserved qty | 4 Allocation |
 | Purchase and work orders | Part, quantity, due date, promise date, optional pegged contract line | 4 Allocation |
 | Inventory transactions | Part, date, type, quantity | 6 Progress |
-| Customer master, Vendor master, Contracts | Names and links only | Not used in the calculation |
+| Customer master, Vendor master, Work center master, Contracts | Names, links and work center capacity | Not used in the calculation |
 
 Page settings complete the inputs: horizon start, bucket size (day, week or month), number of buckets (1 to 120), status date, and cumulative or per-bucket view.
 
