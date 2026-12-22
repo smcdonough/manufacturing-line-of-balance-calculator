@@ -1,6 +1,6 @@
 # Line of balance algorithm
 
-Last updated Dec 22, 2026. This file describes the algorithm in `index.html`; update it in the same commit whenever the calculation changes.
+Last updated Dec 22, 2026. This file describes the algorithm in `index.html`; update it in the same commit whenever the calculation changes, and rebuild `docs/lob-algorithm.pdf` with `node tools/build-pdf.js`.
 
 ## Overview
 

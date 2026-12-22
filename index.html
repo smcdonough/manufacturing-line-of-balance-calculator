@@ -64,7 +64,7 @@ table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-num
 #capGrid td.u0{background:color-mix(in srgb,var(--c1) 22%,transparent)}#capGrid td.u1{background:color-mix(in srgb,var(--c2) 38%,transparent)}#capGrid td.u2{background:color-mix(in srgb,var(--c4) 32%,transparent)}
 #capGrid td[data-w]{cursor:pointer}#capGrid td[data-w]:hover,#capGrid td[data-w]:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 #capKey{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0}#capKey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.pnav{font-size:14px;margin:0 0 10px}#pgMaint .lede a{color:var(--teal)}.pnav a,.erdl a{color:var(--teal);font-weight:600;text-decoration:none}.pnav a:hover,.erdl a:hover{text-decoration:underline}
+.pnav{font-size:14px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px 22px}#pgMaint .lede a{color:var(--teal)}.pnav a,.erdl a{color:var(--teal);font-weight:600;text-decoration:none}.pnav a:hover,.erdl a:hover{text-decoration:underline}
 .erdl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0 0}
 .ttoc{margin:18px 0 0}.ttoc ol{columns:3 14em;margin:0;padding-left:1.6em;font-size:14.5px;line-height:1.9}.ttoc a,a.up{color:var(--teal);text-decoration:none}.ttoc a:hover,a.up:hover{text-decoration:underline}
 a.up{font:500 13px Inter,system-ui,sans-serif;margin-left:10px;vertical-align:middle}
@@ -131,7 +131,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
 <main>
 <div id="pgMain">
 <header>
-  <nav class="pnav"><a href="#tables">Maintain tables →</a></nav>
+  <nav class="pnav"><a href="#tables">Maintain tables →</a><a href="https://github.com/smcdonough/manufacturing-line-of-balance-calculator/blob/main/docs/lob-algorithm.pdf" target="_blank" rel="noopener">Algorithm documentation (PDF) ↗</a><a href="https://github.com/smcdonough/manufacturing-line-of-balance-calculator/blob/main/docs/sap-mapping.md" target="_blank" rel="noopener">SAP table and field mapping ↗</a></nav>
   <h1>Line of balance</h1>
   <p class="lede">Each cell is the quantity of that part that must be finished by the end of that date column to meet a contract line's delivery schedule, offset by its cumulative lead time counted on the shop calendar.</p>
   <p id="finding"></p>

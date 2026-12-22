@@ -45,7 +45,9 @@ beyond Google Fonts.
   copied out as CSV, and purged. Headers are matched ignoring case, spaces
   and punctuation; see the field reference at the bottom of the page.
 
-How the calculation works, step by step: [docs/lob-algorithm.md](docs/lob-algorithm.md).
+How the calculation works, step by step: [docs/lob-algorithm.md](docs/lob-algorithm.md) (also as a PDF,
+[docs/lob-algorithm.pdf](docs/lob-algorithm.pdf); rebuild it with
+`node tools/build-pdf.js` whenever the markdown changes).
 
 SAP equivalents of every table and field: [docs/sap-mapping.md](docs/sap-mapping.md).
 
