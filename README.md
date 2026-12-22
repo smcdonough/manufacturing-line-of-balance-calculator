@@ -47,6 +47,8 @@ beyond Google Fonts.
 
 How the calculation works, step by step: [docs/lob-algorithm.md](docs/lob-algorithm.md).
 
+SAP equivalents of every table and field: [docs/sap-mapping.md](docs/sap-mapping.md).
+
 Tables: Customer master, Vendor master, Work center master, Routing, Contracts, Contract lines, Delivery schedule, Sales orders, Shop calendar,
 Item master, Contract stock, Bill of materials, Purchase and work orders, Inventory
 transactions.
@@ -57,7 +59,8 @@ Data is sample data, edited in the page and saved only in your browser
 ## Data model
 
 Keep this diagram, the load sequence and the table sections up to date
-whenever a table or a link between tables changes.
+whenever a table or a link between tables changes. The SAP table and field for
+each column are in [docs/sap-mapping.md](docs/sap-mapping.md).
 
 Contents:
 
