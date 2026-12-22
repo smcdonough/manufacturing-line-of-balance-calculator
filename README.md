@@ -30,6 +30,8 @@ beyond Google Fonts.
   copied out as CSV, and purged. Headers are matched ignoring case, spaces
   and punctuation; see the field reference at the bottom of the page.
 
+How the calculation works, step by step: [docs/lob-algorithm.md](docs/lob-algorithm.md).
+
 Tables: Customer master, Vendor master, Contracts, Contract lines, Delivery schedule, Sales orders, Shop calendar,
 Item master, Contract stock, Bill of materials, Purchase and work orders, Inventory
 transactions.
