@@ -8,8 +8,10 @@ beyond Google Fonts.
   periods across to the right. Each cell is the cumulative (or per-period)
   quantity that must be finished to meet the contract item's schedule lines,
   offset by cumulative lead time.
-- **Supply coverage colors:** each period's requirement is filled from stock,
-  then purchase and production orders in promise-date order:
+- **Supply coverage colors:** each requirement is filled first from orders
+  assigned to its own contract item (EKKN-VBELN/VBELP, AFPO-KDAUF/KDPOS),
+  then from stock and unassigned orders, in order due-date sequence
+  (EKET-EINDT / AFKO-GLTRP):
   blue = stock, green = order promised in time, yellow = order promised late,
   purple = order with no promise date, red = no supply.
 - **Progress chart:** actual (from material documents) versus the line of
