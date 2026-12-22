@@ -53,6 +53,10 @@ table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-num
 .key i.c0{background:var(--c0)}.key i.c1{background:var(--c1)}.key i.c2{background:var(--c2)}.key i.c3{background:var(--c3)}.key i.c4{background:var(--c4)}
 #grid td.z{color:var(--rule)}
 #grid td[data-c]{cursor:pointer}#grid td[data-c]:hover{outline:2px solid var(--teal);outline-offset:-2px}
+#classic .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:24px;margin-top:14px}
+#classic figure{margin:0}#classic figcaption{font:600 15px/1.3 Inter,system-ui,sans-serif;margin-bottom:2px}#classic figcaption span{display:block;font-weight:400;font-size:13px;color:var(--mute);margin-top:2px}
+#classic svg{width:100%;height:auto;display:block;font-family:Inter,system-ui,sans-serif}
+#classic .ax{stroke:var(--mute);stroke-width:1}#classic .gl{stroke:var(--rule);stroke-width:1}#classic text{fill:var(--mute);font-size:11px}#classic text.ink{fill:var(--ink)}
 #cellDlg{max-width:min(1000px,96vw);width:100%;border:1px solid var(--rule);border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
 #cellDlg::backdrop{background:rgba(0,0,0,.35)}
 #cellDlg .hd{display:flex;gap:16px;align-items:start;justify-content:space-between;padding:18px 22px 10px;border-bottom:1px solid var(--rule)}
@@ -148,6 +152,16 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   <p class="lede" id="chartSub"></p>
   <div class="key"><span><i></i>Actual, on or ahead</span><span><i class="r"></i>Actual, behind</span><span><i class="m"></i>Line of balance</span></div>
   <div id="chart"></div>
+</section>
+
+<section id="classic">
+  <h2>Classic line of balance</h2>
+  <p class="lede" id="classicSub">The four elements of classic line of balance for one contract line: the objective, the program, the progress at the status date, and the line of balance that connects them.</p>
+  <div class="cg">
+    <figure><figcaption>Objective chart<span>Cumulative planned deliveries over time, with actual end-item completions to the status date. Numbered points are where each control point's line of balance is read off the plan.</span></figcaption><div id="objChart"></div></figure>
+    <figure><figcaption>Progress chart<span>Actual units per control point at the status date, in end-item units, with the line of balance stepped across. Red bars are behind the line.</span></figcaption><div id="progChart"></div></figure>
+  </div>
+  <figure style="margin-top:24px"><figcaption>Program chart<span>Each control point set back from delivery by its lead time. A dot is the date the part must be complete; its line runs to the completion of the part it goes into.</span></figcaption><div id="pgmChart"></div></figure>
 </section>
 
 <section class="eds">
@@ -537,6 +551,7 @@ function render(){
     return `<div class="cr"><span style="padding-left:${g.depth*.8}em">${esc(g.pt.name||'Unnamed')}</span><div class="trk" title="Actual ${fmt(g.act)}, required ${fmt(g.need)}"><div class="fill${bad?' bad':''}" style="width:${a}%"></div><div class="mk" style="left:${m}%"></div></div><span class="gap ${bad?'bad':'ok'}">${fmt(g.act)} / ${fmt(g.need)} <small>(${gap>=0?'+':''}${fmt(gap)})</small></span></div>`;
   }).join('');
   $('chartSub').textContent=`On ${when}: actual completed vs. required (line of balance) for ${c?c.no:S.selC==='__so'?'sales orders with no contract':'no contract'}${S.selL?', line '+(units().find(l=>l.id===S.selL)?.no||''):', all lines'}. Drawn in end-item equivalents so parts with different quantities per unit compare on one scale.`;
+  renderClassic(B,BK,rn);
   behind.sort((a,b)=>b.eq-a.eq);
   const where=c?` on ${esc(c.no)}`:S.selC==='__so'?' on sales orders with no contract':'';
   $('finding').innerHTML=!A.length?'Choose a contract with at least one line to see its line of balance.':
@@ -785,6 +800,70 @@ $('addord').onclick=()=>{
 $('nper').addEventListener('change',e=>{push(true);S.periods=Math.max(1,Math.min(120,Math.round(num(e.target.value,12))));render();renderCal()});
 $('hstart').addEventListener('change',e=>{if(!dn(e.target.value))return;push(true);S.start=e.target.value;render();renderCal()});
 $('bsize').addEventListener('change',e=>{push(true);S.bucket=e.target.value;render();renderCal()});
+// classic line of balance: objective, program and progress charts for one contract line
+function renderClassic(B,BK,rn){
+  const blk=B.find(b=>b.l.id===S.selL)||B[0];
+  if(!blk){['objChart','progChart','pgmChart'].forEach(i=>$(i).innerHTML='<p class="note">Choose a contract with at least one line.</p>');return}
+  const l=blk.l,L=blk.L,T=blk.T,ink='var(--ink)',teal='var(--teal)',red='var(--red)',mute='var(--mute)';
+  const ep=part(l.part),lab=l.so?`sales order ${l.no}`:`${con(l.con)?.no||'?'} line ${l.no}`;
+  $('classicSub').textContent=`The four elements of classic line of balance for ${lab} (${pLabel(ep)}), at the status date ${fd(rn)}${!S.selL&&B.length>1?'. Pick a line at the top to see another one':''}.`;
+  const dl=L.map(x=>({d:dn(x.date),q:num(x.qty)})).filter(x=>x.d!=null).sort((a,b)=>a.d-b.d),total=dl.reduce((t,x)=>t+x.q,0);
+  const cum=n=>dl.reduce((t,x)=>x.d<=n?t+x.q:t,0);
+  // control points: each row of the BOM tree, numbered in tree order; required (end-item units) at the status date
+  const cp=T.map((t,i)=>{const lastIn=dl.filter(x=>needOf(x.d,t.steps)<=rn).at(-1);return {i:i+1,t,req:blk.due(t,rn)/(t.q||1),act:actual(t.pt.id,rn)/(t.q||1),at:lastIn?lastIn.d:null}});
+  const fmt1=v=>fmt(Math.round(v*10)/10);
+  // --- objective chart ---
+  {const W=600,H=320,ml=46,mr=16,mt=14,mb=40,x0=Math.min(BK[0].s,rn),x1=Math.max(BK.at(-1).e,rn),acts=[];
+    const ymax=Math.max(1,total,...cp.map(c=>c.act));
+    let a=0;const tx=S.txns.filter(x=>x.part===l.part&&dn(x.date)!=null).map(x=>({d:dn(x.date),q:(x.kind==='Scrap'?-1:1)*num(x.qty)})).sort((p,q)=>p.d-q.d);
+    const X=d=>ml+(Math.min(Math.max(d,x0),x1)-x0)/((x1-x0)||1)*(W-ml-mr),Y=v=>H-mb-v/ymax*(H-mt-mb);
+    let pp=`M${X(x0)},${Y(cum(x0))}`;dl.filter(x=>x.d>x0&&x.d<=x1).forEach(x=>{pp+=`H${X(x.d)}V${Y(cum(x.d))}`});pp+=`H${X(x1)}`;
+    let ap=`M${X(x0)},${Y(tx.filter(x=>x.d<=x0).reduce((t,x)=>t+x.q,0))}`;a=tx.filter(x=>x.d<=x0).reduce((t,x)=>t+x.q,0);
+    tx.filter(x=>x.d>x0&&x.d<=Math.min(rn,x1)).forEach(x=>{a+=x.q;ap+=`H${X(x.d)}V${Y(a)}`});ap+=`H${X(Math.min(rn,x1))}`;
+    const yt=niceTicks(ymax),months=[];for(let d=x0;d<=x1;d++){const dt=new Date(d*DAY);if(dt.getUTCDate()===1||d===x0)months.push(d)}
+    const grp=new Map();cp.filter(c=>c.at!=null&&c.req>0).forEach(c=>{const k=c.at+':'+c.req;if(!grp.has(k))grp.set(k,{at:c.at,req:c.req,ids:[]});grp.get(k).ids.push(c.i)});
+    $('objChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Objective chart for ${esc(lab)}">
+      ${yt.map(v=>`<line class="gl" x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`).join('')}
+      ${months.map(d=>`<line class="gl" x1="${X(d)}" x2="${X(d)}" y1="${mt}" y2="${H-mb}"/><text x="${X(d)+3}" y="${H-mb+16}">${esc(fd(d,{month:'short',day:'numeric'}))}</text>`).join('')}
+      <line class="ax" x1="${ml}" x2="${W-mr}" y1="${H-mb}" y2="${H-mb}"/><line class="ax" x1="${ml}" x2="${ml}" y1="${mt}" y2="${H-mb}"/>
+      <path d="${pp}" fill="none" stroke="${ink}" stroke-width="2"/>
+      <path d="${ap}" fill="none" stroke="${teal}" stroke-width="2.5"/><circle cx="${X(Math.min(rn,x1))}" cy="${Y(a)}" r="4.5" fill="${teal}"/><text x="${X(Math.min(rn,x1))+7}" y="${Y(a)+14}" style="fill:${teal}">actual ${fmt(a)}</text>
+      <line x1="${X(rn)}" x2="${X(rn)}" y1="${mt}" y2="${H-mb}" stroke="${red}" stroke-dasharray="4 4"/><text x="${X(rn)+4}" y="${mt+10}" style="fill:${red}">Status ${esc(fd(rn,{month:'short',day:'numeric'}))}</text>
+      ${[...grp.values()].map(g=>`<g><title>Control point ${g.ids.join(', ')}: ${fmt1(g.req)} required by ${fd(rn)}</title><circle cx="${X(g.at)}" cy="${Y(g.req)}" r="4" fill="var(--bg)" stroke="${ink}" stroke-width="1.5"/><text class="ink" x="${X(g.at)-6}" y="${Y(g.req)-7}" text-anchor="end">${g.ids.join(',')}</text></g>`).join('')}
+      <g transform="translate(${ml+8},${H-8})"><line x1="0" x2="18" y1="-4" y2="-4" stroke="${ink}" stroke-width="2"/><text x="24" y="0">Planned cumulative deliveries</text><line x1="210" x2="228" y1="-4" y2="-4" stroke="${teal}" stroke-width="2.5"/><text x="234" y="0">Actual completed (${esc(ep?.pn||'')})</text></g>
+    </svg>`}
+  // --- progress chart ---
+  {const W=600,H=320,ml=46,mr=16,mt=14,mb=40,n=cp.length,ymax=Math.max(1,total,...cp.map(c=>Math.max(c.act,c.req)));
+    const sw=(W-ml-mr)/Math.max(n,1),X=i=>ml+i*sw,Y=v=>H-mb-Math.max(0,v)/ymax*(H-mt-mb),yt=niceTicks(ymax);
+    let lob='';cp.forEach((c,i)=>{lob+=(i?`V${Y(c.req)}`:`M${X(0)},${Y(c.req)}`)+`H${X(i+1)}`});
+    $('progChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Progress chart for ${esc(lab)}">
+      ${yt.map(v=>`<line class="gl" x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`).join('')}
+      <line class="ax" x1="${ml}" x2="${W-mr}" y1="${H-mb}" y2="${H-mb}"/><line class="ax" x1="${ml}" x2="${ml}" y1="${mt}" y2="${H-mb}"/>
+      ${cp.map((c,i)=>{const bad=c.act<c.req-1e-9,bw=Math.min(36,sw*.62),x=X(i)+(sw-bw)/2;return `<g><title>${c.i}. ${esc(pLabel(c.t.pt))}: actual ${fmt1(c.act)}, line of balance ${fmt1(c.req)} (end-item units)${bad?', '+fmt1(c.req-c.act)+' behind':''}</title>
+        <rect x="${x}" y="${Y(c.act)}" width="${bw}" height="${H-mb-Y(c.act)}" fill="${bad?red:teal}" fill-opacity="${bad?.75:.55}"/>
+        <text class="ink" x="${X(i)+sw/2}" y="${H-mb+16}" text-anchor="middle">${c.i}</text>
+        <text class="ink" x="${X(i)+sw/2}" y="${H-mb-Y(c.act)>20?H-mb-7:Y(c.act)-4}" text-anchor="middle" style="font-weight:600">${fmt1(c.act)}</text></g>`}).join('')}
+      <path d="${lob}" fill="none" stroke="${ink}" stroke-width="2.5"/>
+      <g transform="translate(${ml+8},${H-8})"><line x1="0" x2="18" y1="-4" y2="-4" stroke="${ink}" stroke-width="2.5"/><text x="24" y="0">Line of balance at ${esc(fd(rn,{month:'short',day:'numeric'}))}</text><rect x="190" y="-9" width="12" height="10" fill="${teal}" fill-opacity=".55"/><text x="208" y="0">On or ahead</text><rect x="290" y="-9" width="12" height="10" fill="${red}" fill-opacity=".75"/><text x="308" y="0">Behind</text><text x="370" y="0">Bars: control point number</text></g>
+    </svg>`}
+  // --- program chart: days before delivery, measured on the first delivery ---
+  {const ref=dl.length?dl[0].d:rn,off=t=>ref-needOf(ref,t.steps),offs=T.map(off),maxO=Math.max(7,...offs);
+    const rowH=26,ml=230,mr=24,mt=34,W=1000,H=mt+T.length*rowH+30,X=o=>W-mr-o/maxO*(W-ml-mr),Yr=i=>mt+i*rowH+rowH/2;
+    const par=T.map((t,i)=>{for(let j=i-1;j>=0;j--)if(T[j].depth===t.depth-1)return j;return -1});
+    const step=maxO>120?28:maxO>50?14:7,ticks=[];for(let o=0;o<=maxO;o+=step)ticks.push(o);
+    $('pgmChart').innerHTML=`<div class="scroll"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Program chart for ${esc(lab)}" style="min-width:640px">
+      ${ticks.map(o=>`<line class="gl" x1="${X(o)}" x2="${X(o)}" y1="${mt-6}" y2="${H-30}"/><text x="${X(o)}" y="${mt-12}" text-anchor="middle">${o}</text>`).join('')}
+      <text x="${W-mr}" y="12" text-anchor="end">Calendar days before delivery (measured on the delivery of ${esc(fd(ref))})</text>
+      ${T.map((t,i)=>{const pi=par.at(i),x=X(offs.at(i)),y=Yr(i),buy=t.pt.src==='Buy';
+        const line=pi>=0?`<path d="M${x},${y}H${X(offs.at(pi))}V${Yr(pi)+5}" fill="none" stroke="${mute}" stroke-width="1.5"/>`:'';
+        const mark=buy?`<rect x="${x-5}" y="${y-5}" width="10" height="10" transform="rotate(45 ${x} ${y})" fill="var(--bg)" stroke="${ink}" stroke-width="1.5"/>`:`<circle cx="${x}" cy="${y}" r="5" fill="${ink}"/>`;
+        return `<g><title>${i+1}. ${esc(pLabel(t.pt))}: complete ${fmt(offs.at(i))} days before delivery (lead time ${ltText(num(t.pt.lt),ltWD(t.pt))})</title>
+          <text class="ink" x="8" y="${y+4}" style="font-size:12px"><tspan style="font-weight:600">${i+1}</tspan>  ${'\u00a0'.repeat(t.depth*3)}${esc(t.pt.pn)} ${esc(t.pt.name||'')}</text>${line}${mark}
+          <text x="${x+9}" y="${y-7}">${fmt(offs.at(i))}</text></g>`}).join('')}
+      <g transform="translate(8,${H-8})"><circle cx="5" cy="-4" r="5" fill="${ink}"/><text x="16" y="0">Make part: completion</text><rect x="150" y="-9" width="10" height="10" transform="rotate(45 155 -4)" fill="var(--bg)" stroke="${ink}" stroke-width="1.5"/><text x="166" y="0">Buy part: receipt</text><text x="290" y="0">Lines run to the parent's completion; numbers are days before delivery.</text></g>
+    </svg></div>`}
+}
+function niceTicks(max){const raw=max/5,mag=Math.pow(10,Math.floor(Math.log10(raw||1))),st=[1,2,2.5,5,10].map(m=>m*mag).find(v=>v>=raw)||raw;const out=[];for(let v=0;v<=max+1e-9;v+=st)out.push(Math.round(v*1000)/1000);return out}
 // cell detail pop-up: the deliveries behind a cell's quantity and the stock and orders covering each
 function openCell(id){
   if(!LAST)return;const [uid_,ks,ps]=id.split('|'),k=+ks,p=+ps,{BK,B,AL}=LAST,blk=B.find(x=>x.l.id===uid_);if(!blk)return;

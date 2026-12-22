@@ -19,6 +19,8 @@ beyond Google Fonts.
   orders pegged to its line, then unpegged orders, each in due-date sequence: blue = stock, green = order promised in time,
   yellow = order promised late, purple = order with no promise date,
   red = no supply.
+- **Classic LOB views:** objective chart, program (set-back) chart and
+  progress chart with the stepped line of balance, for one contract line.
 - **Progress chart:** actual (from inventory transactions) versus the line of
   balance at a chosen status date.
 - **Calendar dates:** buckets are days, ISO weeks or months from a horizon

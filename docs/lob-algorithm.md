@@ -157,6 +157,6 @@ The sample’s weekly grid starts Monday, Jan 4, 2027. Line 1 delivers hydraulic
 
 **Differences from classic LOB**
 
-- Classic line of balance has two views: the plan (the line) and progress at a review date (ahead or behind). The calculator keeps both, in the grid and in the progress chart.
+- Classic line of balance has four elements: the objective chart (cumulative planned and actual deliveries), the program chart (control points set back from delivery by lead time), the progress chart (actual per control point at the status date) and the line of balance across it. The Classic line of balance section draws all four for one contract line; the line itself comes from step 3, and the progress bars from step 6, in end-item units.
 - The cell colors are an ERP supply-coverage view, not part of classic LOB: they show how each requirement is supplied, not whether production is ahead.
 - Strict make-to-order planning keeps a contract line to its own stock and orders. Here a contract line also draws on free stock and unpegged orders after its own, as planners usually do in practice.
