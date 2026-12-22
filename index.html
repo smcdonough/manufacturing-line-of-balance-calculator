@@ -129,7 +129,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
 
 <div class="key" style="margin:0 0 8px"><span><i class="c0"></i>Filled from stock</span><span><i class="c1"></i>Filled by an order promised in time</span><span><i class="c2"></i>Filled by an order promised late</span><span><i class="c3"></i>Order has no promise date</span><span><i class="c4"></i>No supply: no stock or order</span></div>
 <div class="scroll"><table id="grid"></table></div>
-<p class="note">Only parts on contract lines, and the components in their bills of materials, are planned. Lead time = time a part must be complete before its parent: manufacturing lead time in working days on the shop calendar (wd), purchasing lead time in calendar days (d). Offset = the lead times added up from delivery, so a component's need date = the delivery date stepped back by each lead time in turn. Deliveries before the horizon count in the first bucket. Each cell is colored by how the requirements falling in that bucket are filled: on-hand stock first, then orders pegged to the same contract line, then unpegged orders, each in due-date sequence. Hover a cell for the breakdown. Sample data: edit, upload or purge the tables below.</p>
+<p class="note">Only parts on contract lines, and the components in their bills of materials, are planned. Lead time = time a part must be complete before its parent: manufacturing lead time in working days on the shop calendar (wd), purchasing lead time in calendar days (d). Offset = the lead times added up from delivery, so a component's need date = the delivery date stepped back by each lead time in turn. Deliveries before the horizon count in the first bucket. Each cell is colored by how the requirements falling in that bucket are filled: stock reserved for the contract line first, then free on-hand stock, then orders pegged to the line, then unpegged orders, each in due-date sequence. Hover a cell for the breakdown. Sample data: edit, upload or purge the tables below.</p>
 <textarea id="csvbox" readonly aria-label="CSV export"></textarea>
 
 <section>
@@ -173,15 +173,21 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   </div>
   <div>
     <h2>Item master</h2>
-    <p class="lede">One row per part. Lead time is manufacturing lead time for make parts, counted in working days on the shop calendar, and purchasing lead time for buy parts, counted in calendar days. On hand is stock available from the start. Actual is summed from the inventory transactions dated on or before the status date.</p>
+    <p class="lede">One row per part. Lead time is manufacturing lead time for make parts, counted in working days on the shop calendar, and purchasing lead time for buy parts, counted in calendar days. On hand is free stock, available to any contract line from the start. Actual is summed from the inventory transactions dated on or before the status date.</p>
     <div class="scroll" style="margin-top:12px"><table id="parts" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addpart">Add part</button></div>
   </div>
   <div>
     <h2>Purchase and work orders</h2>
-    <p class="lede">Open purchase orders and work orders. An order pegged to a contract line only covers that line's requirements, for any part in its bill of materials; an unpegged order is shared. Requirements use on-hand stock first, then pegged orders, then unpegged orders, each in due-date sequence. The due date is the date the order is required; the promise date is the supplier's or shop's committed date. Leave the promise date blank when there is none: those orders show purple. Requirements with no stock or order left show red.</p>
+    <p class="lede">Open purchase orders and work orders. An order pegged to a contract line only covers that line's requirements, for any part in its bill of materials; an unpegged order is shared. Requirements use reserved contract stock first, then free on-hand stock, then pegged orders, then unpegged orders, each in due-date sequence. The due date is the date the order is required; the promise date is the supplier's or shop's committed date. Leave the promise date blank when there is none: those orders show purple. Requirements with no stock or order left show red.</p>
     <div class="scroll" style="margin-top:12px"><table id="ords" class="ed"></table></div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="addord">Add order</button></div>
+  </div>
+  <div>
+    <h2>Contract stock</h2>
+    <p class="lede">On-hand stock reserved for one contract line, such as stock built or bought for that line. It is used first, and only by that line's requirements, before free on-hand stock in the item master.</p>
+    <div class="scroll" style="margin-top:12px"><table id="cstock" class="ed"></table></div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="addcstock">Add contract stock</button></div>
   </div>
   <div>
     <h2>Bill of materials</h2>
@@ -209,6 +215,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
       <tr><td>Delivery schedule</td><td>Contract No., Line No., Delivery No., Delivery Date, Quantity</td><td>Without a delivery number, deliveries on the same line and date add together.</td></tr>
       <tr><td>Shop calendar holidays</td><td>Date, Description</td><td>Working weekdays and the calendar code are set on the page.</td></tr>
       <tr><td>Item master</td><td>Part No., Description, Make/Buy, Lead Time, On Hand</td><td>Lead time is in working days for make parts and calendar days for buy parts.</td></tr>
+      <tr><td>Contract stock</td><td>Contract No., Line No., Part No., Reserved Qty</td><td>The part must be in the line's bill of materials.</td></tr>
       <tr><td>Bill of materials</td><td>Parent Part No., Component Part No., Qty Per</td><td>Qty per one parent.</td></tr>
       <tr><td>Purchase and work orders</td><td>Order No., Order Type, Part No., Quantity, Due Date, Promise Date, Pegged Contract No., Pegged Line No.</td><td>Order type is PO or WO. Blank pegging = unpegged order, shared by every line.</td></tr>
       <tr><td>Inventory transactions</td><td>Transaction No., Transaction Date, Part No., Transaction Type, Quantity, Reference</td><td>Types: PO Receipt, WO Completion, Shipment, Scrap. A negative quantity reverses one.</td></tr>
@@ -259,7 +266,9 @@ for(let w=0;w<5;w++)PARTS.forEach((pt,k)=>{const q=TX[pt.id][w];if(q){const kd=p
 const FCAL={id:'US',wd:[1,1,1,1,1,0,0],plifzWD:false,hol:[['2026-12-25','Christmas Day'],['2027-01-01',"New Year's Day"],['2027-01-18','Martin Luther King Jr. Day'],['2027-02-15',"Presidents' Day"],
   ['2027-05-31','Memorial Day'],['2027-07-05','Independence Day (observed)'],['2027-09-06','Labor Day'],['2027-11-25','Thanksgiving Day'],['2027-11-26','Day after Thanksgiving'],['2027-12-24','Christmas Day (observed)']]
   .map(([date,name],k)=>({id:'h'+(k+1),date,name}))};
-const SAMPLE={fcal:FCAL,start:START,bucket:'week',periods:12,review:FRI(4),view:'cum',selC:'k1',selL:'',contracts:CONS,clins:CLINS,lines:LINES,parts:PARTS,asm:ASM,orders:ORDERS,txns};
+// contract stock: on-hand stock reserved for one contract line
+const CSTOCK=[{id:'r1',clin:'l1',part:'b',qty:15},{id:'r2',clin:'l2',part:'e',qty:10},{id:'r3',clin:'l3',part:'j',qty:20}];
+const SAMPLE={fcal:FCAL,start:START,bucket:'week',periods:12,review:FRI(4),view:'cum',selC:'k1',selL:'',contracts:CONS,clins:CLINS,lines:LINES,parts:PARTS,asm:ASM,orders:ORDERS,cstock:CSTOCK,txns};
 
 // ---------- helpers & state ----------
 const KEY='lob-state-v9',OLD=['lob-state-v8','lob-state-v7','lob-state-v6','lob-state-v5','lob-state-v4','lob-state-v3','lob-state-v2'];
@@ -300,6 +309,7 @@ function addSupply(s){ // earlier saves had no stock or supply orders: borrow th
   return s;
 }
 function toPeg(s){ // saves from before order assignment: orders become stock orders, due date = promise date
+  if(!s.cstock)s.cstock=[];
   s.orders.forEach(o=>{if(o.clin===undefined)o.clin='';if(o.due===undefined)o.due=o.prom||null});
   return s;
 }
@@ -365,6 +375,7 @@ function fixSel(){
   if(!con(S.selC))S.selC=S.contracts[0]?.id||'';
   if(S.selL&&!S.clins.some(l=>l.id===S.selL&&l.con===S.selC))S.selL='';
   const ids=new Set(S.clins.map(l=>l.id));if(S.lines.some(x=>!ids.has(x.clin)))S.lines=S.lines.filter(x=>ids.has(x.clin));
+  S.cstock=(S.cstock||[]).filter(r=>ids.has(r.clin)&&part(r.part));
 }
 const selClins=()=>S.clins.filter(l=>l.con===S.selC&&(!S.selL||l.id===S.selL)&&part(l.part));
 const linesOf=l=>S.lines.filter(x=>x.clin===l.id&&dn(x.date)!=null);
@@ -394,17 +405,18 @@ function allocate(B){
   const dueKey=o=>o.due??o.prom??1e9; // order due date sequence; no due date -> promise date -> last
   for(const pid in dem){
     const pt=part(pid),ord=S.orders.filter(o=>o.part===pid).map(o=>({no:o.no,qty:Math.max(0,num(o.qty)),due:dn(o.due),prom:dn(o.prom),clin:clinIds.has(o.clin)?o.clin:''})).sort((a,b)=>dueKey(a)-dueKey(b));
-    // order of use: unrestricted plant stock, then the item's own assigned orders, then unassigned (stock) orders
+    // order of use: stock reserved for the line, free on-hand stock, orders pegged to the line, unpegged orders
+    const res={};S.cstock.filter(r=>r.part===pid).forEach(r=>(res[r.clin]=res[r.clin]||[]).push({stock:true,res:r.clin,qty:Math.max(0,num(r.qty))}));
     const own={},stock=[{stock:true,qty:Math.max(0,num(pt.onhand))}],shared=ord.filter(o=>!o.clin);
     ord.filter(o=>o.clin).forEach(o=>(own[o.clin]=own[o.clin]||[]).push(o));
     const take=(pool,d,st,how)=>{for(const x of pool){if(d.left<=1e-9)break;if(x.qty<=1e-9)continue;
         const q=Math.min(d.left,x.qty);x.qty-=q;d.left-=q;
         const s2=x.stock?0:x.prom==null?3:x.prom<=d.need?1:2;st.v=Math.max(st.v,s2);
-        how.push(x.stock?`${fmt(q)} from stock`:`${fmt(q)} from ${x.no}${x.clin?` (pegged to line ${S.clins.find(l=>l.id===x.clin)?.no})`:''} (${x.due!=null?'due '+fd(x.due)+', ':''}${x.prom==null?'no promise date':'promised '+fd(x.prom)})`)}};
+        how.push(x.res?`${fmt(q)} from stock reserved for line ${S.clins.find(l=>l.id===x.res)?.no}`:x.stock?`${fmt(q)} from free stock`:`${fmt(q)} from ${x.no}${x.clin?` (pegged to line ${S.clins.find(l=>l.id===x.clin)?.no})`:''} (${x.due!=null?'due '+fd(x.due)+', ':''}${x.prom==null?'no promise date':'promised '+fd(x.prom)})`)}};
     dem[pid].sort((a,b)=>a.need-b.need||a.ci-b.ci).forEach(d=>{
       d.left=d.qty;const st={v:0},how=[];
-      take(stock,d,st,how);take(own[d.clin]||[],d,st,how);take(shared,d,st,how);
-      if(d.left>1e-9){how.push(`${fmt(d.left)} not covered by stock, this line's pegged orders or unpegged orders`);st.v=4}
+      take(res[d.clin]||[],d,st,how);take(stock,d,st,how);take(own[d.clin]||[],d,st,how);take(shared,d,st,how);
+      if(d.left>1e-9){how.push(`${fmt(d.left)} not covered by reserved or free stock, this line's pegged orders or unpegged orders`);st.v=4}
       const need=d.left;let stv=st.v;
       const c=out.get(d.key);const st2=stv;
       if(c){c.st=Math.max(c.st,st2);c.how.push(`needed ${fd(d.need)}: `+how.join(', '))}
@@ -540,6 +552,16 @@ function renderAsm(){
     <td><select id="ac-${e}" data-f="child" aria-label="Component">${partOpts(a.child,ancestors(a.parent))}</select></td>
     <td>${inp('aq-'+e,'qty',a.qty,'number','min="0" aria-label="Quantity per parent"')}</td>${del('Remove component')}</tr>`}).join('')+'</tbody>';
 }
+function renderCstock(){
+  const lab=l=>(con(l.con)?.no||'?')+' / '+l.no,pos=new Map(S.clins.map((l,k)=>[l.id,k])),pp=new Map(partOrder().map((p,k)=>[p.id,k]));
+  const list=[...S.cstock].sort((a,b)=>(pos.get(a.clin)??1e9)-(pos.get(b.clin)??1e9)||(pp.get(a.part)??1e9)-(pp.get(b.part)??1e9));
+  $('cstock').innerHTML=`<thead><tr>${H('Contract line')}${H('Part No.')}${H('Reserved qty')}<th></th></tr></thead><tbody>`+
+   (list.map(r=>{const e=esc(r.id),l=S.clins.find(x=>x.id===r.clin),tp=l?[...new Map(tree(l.part).map(t=>[t.pt.id,t.pt])).values()]:[];
+    return `<tr data-id="${e}">
+    <td><select id="rl-${e}" data-f="clin" aria-label="Contract line">${S.clins.map(x=>`<option value="${esc(x.id)}"${x.id===r.clin?' selected':''}>${esc(lab(x))}</option>`).join('')}</select></td>
+    <td><select id="rp-${e}" data-f="part" aria-label="Part">${tp.map(p=>`<option value="${esc(p.id)}"${p.id===r.part?' selected':''}>${esc(pLabel(p))}</option>`).join('')}</select></td>
+    <td>${inp('rq-'+e,'qty',r.qty,'number','min="0" aria-label="Reserved quantity"')}</td>${del('Delete contract stock')}</tr>`}).join('')||`<tr><td colspan="4" class="note">No stock reserved for a contract line.</td></tr>`)+'</tbody>';
+}
 function renderOrds(){
   const pos=new Map(partOrder().map((p,k)=>[p.id,k]));
   const list=[...S.orders].sort((a,b)=>(pos.get(a.part)??1e9)-(pos.get(b.part)??1e9)||(dn(a.due)??dn(a.prom)??1e9)-(dn(b.due)??dn(b.prom)??1e9));
@@ -580,7 +602,7 @@ function renderCal(){
   const BK=buckets(),w=wdCount(BK[0].s,BK[BK.length-1].e),t=BK[BK.length-1].e-BK[0].s+1;
   $('calSum').textContent=`${w} working days in the ${t} days shown in the grid (${fd(BK[0].s)} to ${fd(BK[BK.length-1].e)}).${anyWD()?'':' No weekday is ticked, so every day counts as a working day.'}`;
 }
-function all(){fixSel();renderCal();renderCons();renderClins();renderSched();renderParts();renderOrds();renderAsm();renderTx();render()}
+function all(){fixSel();renderCal();renderCons();renderClins();renderSched();renderParts();renderOrds();renderCstock();renderAsm();renderTx();render()}
 // re-render a table while keeping the caret in the field being typed in
 function keep(fn){const a=document.activeElement,id=a?.id,pos=a?.selectionStart;fn();const el=id&&$(id);if(el&&el!==document.activeElement){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
 
@@ -594,6 +616,8 @@ bind('cons','contracts',()=>{keep(()=>{renderClins();renderParts()});render()},a
 bind('clins','clins',f=>{if(f==='no')keep(()=>{renderSched();renderParts()});render()},all,['qty','price']);
 bind('parts','parts',f=>{if(f==='name'||f==='pn')keep(()=>{renderParts();renderClins();renderAsm();renderTx();renderOrds()});render()},all,['lt','onhand']);
 bind('asm','asm',()=>render(),all,['qty']);
+bind('cstock','cstock',()=>render(),(f,r)=>{if(f==='clin'){const l=S.clins.find(x=>x.id===r.clin),ids=l?tree(l.part).map(t=>t.pt.id):[];if(!ids.includes(r.part))r.part=ids[0]||r.part}all()},['qty']);
+$('addcstock').onclick=()=>{const l=S.clins.find(x=>x.con===S.selC)||S.clins[0];if(!l)return;push(true);const id=uid('r');S.cstock.push({id,clin:l.id,part:l.part,qty:0});all();$('rq-'+id)?.select()};
 bind('ords','orders',()=>render(),(f,o)=>{if(f==='part'&&o.clin){const l=S.clins.find(x=>x.id===o.clin);if(!l||!tree(l.part).some(t=>t.pt.id===o.part))o.clin=''}all()},['qty']);
 $('ords').addEventListener('change',e=>{const f=e.target.dataset.f;if(f==='prom'||f==='due')renderOrds()});
 bind('sched','lines',()=>render(),(f,o)=>{if(f==='clin')o.et=S.lines.filter(x=>x.clin===o.clin&&x!==o).reduce((m,x)=>Math.max(m,x.et||0),0)+1;renderSched();render()},['qty']);
@@ -603,9 +627,11 @@ $('txns').addEventListener('change',e=>{if(e.target.dataset.f==='date')renderTx(
 const delRow=(tbl,fn)=>$(tbl).addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;push(true);fn(e.target.closest('tr').dataset.id);all()});
 delRow('cons',id=>{S.contracts=S.contracts.filter(k=>k.id!==id);S.clins=S.clins.filter(l=>l.con!==id)});
 delRow('clins',id=>{S.clins=S.clins.filter(l=>l.id!==id)});
-delRow('parts',id=>{S.parts=S.parts.filter(p=>p.id!==id);S.asm=S.asm.filter(a=>a.parent!==id&&a.child!==id);S.txns=S.txns.filter(x=>x.part!==id);S.orders=S.orders.filter(o=>o.part!==id);S.clins=S.clins.filter(l=>l.part!==id)});
+delRow('parts',id=>{S.parts=S.parts.filter(p=>p.id!==id);S.asm=S.asm.filter(a=>a.parent!==id&&a.child!==id);S.txns=S.txns.filter(x=>x.part!==id);S.orders=S.orders.filter(o=>o.part!==id);S.cstock=S.cstock.filter(r=>r.part!==id);S.clins=S.clins.filter(l=>l.part!==id)});
 delRow('ords',id=>{S.orders=S.orders.filter(o=>o.id!==id)});
 delRow('asm',id=>{S.asm=S.asm.filter(a=>a.id!==id)});
+delRow('cstock',id=>{S.cstock=S.cstock.filter(r=>r.id!==id)});
+
 delRow('txns',id=>{S.txns=S.txns.filter(x=>x.id!==id)});
 delRow('sched',id=>{S.lines=S.lines.filter(x=>x.id!==id)});
 $('fcid').addEventListener('input',e=>{push();S.fcal.id=e.target.value.toUpperCase()});
@@ -731,6 +757,7 @@ const ALIAS={
   sched:{contractno:'VBELN',contract:'VBELN',lineno:'POSNR',line:'POSNR',deliveryno:'ETENR',delivery:'ETENR',deliverydate:'EDATU',date:'EDATU',quantity:'WMENG',qty:'WMENG'},
   parts:{partno:'MATNR',part:'MATNR',partnumber:'MATNR',description:'MAKTX',makebuy:'BESKZ',makeorbuy:'BESKZ',leadtime:'LT',onhand:'LABST',qtyonhand:'LABST'},
   ords:{orderno:'AUFNR',order:'AUFNR',ordernumber:'AUFNR',partno:'MATNR',part:'MATNR',partnumber:'MATNR',quantity:'MENGE',qty:'MENGE',duedate:'GLTRP',promisedate:'GLTRS',peggedcontractno:'KDAUF',peggedlineno:'KDPOS'},
+  cstock:{contractno:'VBELN',contract:'VBELN',lineno:'POSNR',line:'POSNR',partno:'MATNR',part:'MATNR',partnumber:'MATNR',reservedqty:'QTY',quantity:'QTY',qty:'QTY'},
   asm:{parentpartno:'MATNR',parentpart:'MATNR',parent:'MATNR',componentpartno:'IDNRK',componentpart:'IDNRK',component:'IDNRK',qtyper:'MENGE',quantity:'MENGE',qty:'MENGE'},
   txns:{transactionno:'MBLNR',transactiondate:'BUDAT',date:'BUDAT',partno:'MATNR',part:'MATNR',partnumber:'MATNR',transactiontype:'TTYPE',type:'TTYPE',quantity:'MENGE',qty:'MENGE',reference:'XBLNR'}
 };
@@ -767,7 +794,7 @@ const IO={
       else if(!seen.has(key)){x.qty=0;seen.add(key);t.upd++}
       x.qty+=q})}},
   parts:{label:'parts',cols:'Part No. (required), Description, Make/Buy, Lead Time (working days for make, calendar days for buy), On Hand',cascade:'and every contract line, BOM row, order and transaction that uses them',
-    purge(){S.parts=[];S.asm=[];S.orders=[];S.txns=[];S.clins=[]},
+    purge(){S.parts=[];S.asm=[];S.orders=[];S.cstock=[];S.txns=[];S.clins=[]},
     load(R,t){R.forEach(r=>{if(!r.MATNR)return t.skip('no part number');let p=findPart(r.MATNR);
       if(!p){p={id:uid('p'),pn:r.MATNR,name:'',src:'Make',lt:0,onhand:0};S.parts.push(p);t.add++}else t.upd++;
       if('MAKTX' in r)p.name=r.MAKTX;
@@ -790,6 +817,14 @@ const IO={
         if(!l)t.skips.push(`order ${no}: contract line ${sd}/${si||'?'} not found, left unpegged`);
         else if(!tree(l.part).some(x=>x.pt.id===pt.id))t.skips.push(`order ${no}: ${pt.pn} is not in line ${l.no}'s bill of materials, left unpegged`);
         o.clin=l&&tree(l.part).some(x=>x.pt.id===pt.id)?l.id:''}}})}},
+  cstock:{label:'contract stock',cols:'Contract No., Line No., Part No., Reserved Qty',cascade:'',
+    purge(){S.cstock=[]},
+    load(R,t){R.forEach(r=>{const l=findItem(r.VBELN,r.POSNR);if(!l)return t.skip(`contract line ${r.VBELN||'?'}/${r.POSNR||'?'} not found`);
+      const pt=findPart(r.MATNR);if(!pt)return t.skip(`part ${r.MATNR||'(blank)'} not found`);
+      if(!tree(l.part).some(x=>x.pt.id===pt.id))return t.skip(`${pt.pn} is not in line ${l.no}'s bill of materials`);
+      let x=S.cstock.find(y=>y.clin===l.id&&y.part===pt.id);
+      if(!x){x={id:uid('r'),clin:l.id,part:pt.id,qty:0};S.cstock.push(x);t.add++}else t.upd++;
+      x.qty=pnum(r.QTY,x.qty)})}},
   asm:{label:'BOM rows',cols:'Parent Part No., Component Part No., Qty Per',cascade:'',
     purge(){S.asm=[]},
     load(R,t){R.forEach(r=>{const h=findPart(r.MATNR),c=findPart(r.IDNRK);
@@ -817,11 +852,12 @@ const EX={
   parts:()=>[['Part No.','Description','Make/Buy','Lead Time','On Hand'],...S.parts.map(p=>[p.pn,p.name,p.src==='Buy'?'Buy':'Make',num(p.lt),num(p.onhand)])],
   ords:()=>[['Order No.','Order Type','Part No.','Quantity','Due Date','Promise Date','Pegged Contract No.','Pegged Line No.'],...S.orders.map(o=>{const l=clinOf(o.clin);
     return [o.no,part(o.part)?.src==='Buy'?'PO':'WO',pn(o.part),num(o.qty),o.due||'',o.prom||'',l?conNo(l.con):'',l?l.no:'']})],
+  cstock:()=>[['Contract No.','Line No.','Part No.','Reserved Qty'],...S.cstock.filter(r=>clinOf(r.clin)).map(r=>{const l=clinOf(r.clin);return [conNo(l.con),l.no,pn(r.part),num(r.qty)]})],
   asm:()=>[['Parent Part No.','Component Part No.','Qty Per'],...S.asm.map(a=>[pn(a.parent),pn(a.child),num(a.qty)])],
   txns:()=>[['Transaction No.','Transaction Date','Part No.','Transaction Type','Quantity','Reference'],...[...S.txns].sort((a,b)=>String(a.date).localeCompare(b.date)).map(x=>
     [x.mblnr||'',x.date,pn(x.part),{Receipt:'PO Receipt',Completion:'WO Completion',Shipment:'Shipment',Scrap:'Scrap'}[x.kind]||x.kind,num(x.qty),x.ref||''])]
 };
-const hostBar=k=>k==='sched'?$('bar-sched'):$({hols:'addhol',cons:'addcon',clins:'addclin',parts:'addpart',ords:'addord',asm:'addasm',txns:'addtx'}[k]).parentElement;
+const hostBar=k=>k==='sched'?$('bar-sched'):$({hols:'addhol',cons:'addcon',clins:'addclin',parts:'addpart',ords:'addord',cstock:'addcstock',asm:'addasm',txns:'addtx'}[k]).parentElement;
 Object.entries(IO).forEach(([k,c])=>{
   const bar=hostBar(k);
   bar.insertAdjacentHTML('beforeend',`<button id="up-${k}">Upload file</button><input type="file" id="f-${k}" accept=".csv,.tsv,.txt,.xlsx,.xls" hidden aria-label="Upload ${c.label}"><button id="cp-${k}">Copy CSV</button><button class="warn" id="pg-${k}">Purge</button><span class="io-st" id="st-io-${k}" role="status"></span>`);

@@ -8,9 +8,9 @@ beyond Google Fonts.
   across to the right. Each cell is the cumulative (or per-bucket) quantity
   of a part that must be finished to meet the contract line's delivery
   schedule, offset by cumulative lead time.
-- **Supply coverage colors:** each requirement is filled from on-hand stock
-  first, then orders pegged to its own contract line, then unpegged orders,
-  each in due-date sequence: blue = stock, green = order promised in time,
+- **Supply coverage colors:** each requirement is filled from stock reserved
+  for its contract line (contract stock) first, then free on-hand stock, then
+  orders pegged to its line, then unpegged orders, each in due-date sequence: blue = stock, green = order promised in time,
   yellow = order promised late, purple = order with no promise date,
   red = no supply.
 - **Progress chart:** actual (from inventory transactions) versus the line of
@@ -25,7 +25,7 @@ beyond Google Fonts.
   and punctuation; see the field reference at the bottom of the page.
 
 Tables: Contracts, Contract lines, Delivery schedule, Shop calendar,
-Item master, Bill of materials, Purchase and work orders, Inventory
+Item master, Contract stock, Bill of materials, Purchase and work orders, Inventory
 transactions.
 
 Data is sample data, edited in the page and saved only in your browser
