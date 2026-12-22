@@ -308,7 +308,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
       <tr><td>Contract stock</td><td>Contract No., Line No., Part No., Reserved Qty</td><td>The part must be in the line's bill of materials.</td></tr>
       <tr><td>Routing</td><td>Part No., Operation No., Description, Work Center, Setup Hrs, Run Hrs/Unit</td><td>Part No. plus Operation No. is the key. Make parts only.</td></tr>
       <tr><td>Bill of materials</td><td>Parent Part No., Component Part No., Qty Per</td><td>Qty per one parent.</td></tr>
-      <tr><td>Purchase and work orders</td><td>Order No., Order Type, Part No., Vendor No., Vendor Name, Work Center, Quantity, Due Date, Promise Date, Pegged Contract No., Pegged Line No.</td><td>Order type is PO or WO. Blank pegging = unpegged order, shared by every line.</td></tr>
+      <tr><td>Purchase and work orders</td><td>Order No., Order Type, Part No., Vendor No., Vendor Name, Work Center, Quantity, Due Date, Promise Date, Pegged Contract No., Pegged Line No.</td><td>Order type is PO or WO. Blank pegging = unpegged order: under strict make-to-order it serves only sales orders with no contract; under shared after own, every line.</td></tr>
       <tr><td>Inventory transactions</td><td>Transaction No., Transaction Date, Part No., Transaction Type, Quantity, Reference</td><td>Types: PO Receipt, WO Completion, Shipment, Scrap. A negative quantity reverses one.</td></tr>
     </tbody></table></div>
 </section>
