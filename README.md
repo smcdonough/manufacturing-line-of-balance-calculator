@@ -9,6 +9,9 @@ beyond Google Fonts.
   of a part that must be finished to meet the contract line's delivery
   schedule, offset by cumulative lead time.
 - **Customer master:** contracts and sales orders pick their customer from it.
+- **Table maintenance page:** the table editors (edit, upload, copy CSV,
+  purge) and the field reference are on their own page, `index.html#tables`,
+  linked from the main page and linking to the data model below.
 - **Work center load:** hours per work center and time bucket against
   capacity, from run hours per unit on make parts.
 - **Work center master:** make parts name a primary work center and work

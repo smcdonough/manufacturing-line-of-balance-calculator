@@ -64,6 +64,8 @@ table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-num
 #capGrid td.u0{background:color-mix(in srgb,var(--c1) 22%,transparent)}#capGrid td.u1{background:color-mix(in srgb,var(--c2) 38%,transparent)}#capGrid td.u2{background:color-mix(in srgb,var(--c4) 32%,transparent)}
 #capGrid td[data-w]{cursor:pointer}#capGrid td[data-w]:hover,#capGrid td[data-w]:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 #capKey{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0}#capKey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.pnav{font-size:14px;margin:0 0 10px}#pgMaint .lede a{color:var(--teal)}.pnav a,.erdl a{color:var(--teal);font-weight:600;text-decoration:none}.pnav a:hover,.erdl a:hover{text-decoration:underline}
+.erdl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0 0}
 #cellDlg::backdrop{background:rgba(0,0,0,.35)}
 #cellDlg .hd{display:flex;gap:16px;align-items:start;justify-content:space-between;padding:18px 22px 10px;border-bottom:1px solid var(--rule)}
 #cellDlg .bd{padding:12px 22px 22px;max-height:72vh;overflow:auto}
@@ -125,7 +127,9 @@ button.warn.armed{background:var(--red);color:var(--bg)}
 </head>
 <body>
 <main>
+<div id="pgMain">
 <header>
+  <nav class="pnav"><a href="#tables">Maintain tables →</a></nav>
   <h1>Line of balance</h1>
   <p class="lede">Each cell is the quantity of that part that must be finished by the end of that date column to meet a contract line's delivery schedule, offset by its cumulative lead time counted on the shop calendar.</p>
   <p id="finding"></p>
@@ -181,6 +185,15 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   </div>
   <figure style="margin-top:24px"><figcaption>Program chart<span>Each control point set back from delivery by its lead time. A dot is the date the part must be complete; its line runs to the completion of the part it goes into.</span></figcaption><div id="pgmChart"></div></figure>
 </section>
+</div>
+
+<div id="pgMaint" hidden>
+<header>
+  <nav class="pnav"><a href="#">← Back to line of balance</a></nav>
+  <h1>Table maintenance</h1>
+  <p class="lede">Master and transaction data behind the line of balance. Each table can be edited here, uploaded from a CSV file, copied as CSV or purged. Changes are saved in this browser and show on the main page at once. Load tables in the order of the <a href="https://github.com/smcdonough/manufacturing-line-of-balance-calculator#table-load-sequence" target="_blank" rel="noopener">table load sequence</a> so that every reference finds its row.</p>
+  <p class="erdl"><a href="https://github.com/smcdonough/manufacturing-line-of-balance-calculator#data-model" target="_blank" rel="noopener">Data model (ERD) and table load sequence ↗</a> <button id="undo2">Undo</button></p>
+</header>
 
 <section class="eds">
   <div>
@@ -292,6 +305,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
       <tr><td>Inventory transactions</td><td>Transaction No., Transaction Date, Part No., Transaction Type, Quantity, Reference</td><td>Types: PO Receipt, WO Completion, Shipment, Scrap. A negative quantity reverses one.</td></tr>
     </tbody></table></div>
 </section>
+</div>
 </main>
 
 <script>
@@ -986,6 +1000,9 @@ function openCell(id){
 }
 $('grid').addEventListener('click',e=>{const td=e.target.closest('td[data-c]');if(td)openCell(td.dataset.c)});
 $('grid').addEventListener('keydown',e=>{const td=e.target.closest('td[data-c]');if(td&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCell(td.dataset.c)}});
+function route(){const m=location.hash==='#tables';$('pgMain').hidden=m;$('pgMaint').hidden=!m;document.title=m?'Table maintenance · Line of balance':'Line of balance';window.scrollTo(0,0)}
+addEventListener('hashchange',route);route();
+$('undo2').onclick=()=>$('undo').click();
 $('cellDlgX').onclick=()=>$('cellDlg').close();
 $('cellDlg').addEventListener('click',e=>{if(e.target===$('cellDlg'))$('cellDlg').close()});
 $('selC').onchange=e=>{S.selC=e.target.value;S.selL='';renderSched();renderTx();render()};
