@@ -58,6 +58,12 @@ table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-num
 #classic svg{width:100%;height:auto;display:block;font-family:Inter,system-ui,sans-serif}
 #classic .ax{stroke:var(--mute);stroke-width:1}#classic .gl{stroke:var(--rule);stroke-width:1}#classic text{fill:var(--mute);font-size:11px}#classic text.ink{fill:var(--ink)}
 #cellDlg{max-width:min(1000px,96vw);width:100%;border:1px solid var(--rule);border-radius:10px;padding:0;background:var(--bg);color:var(--ink)}
+#capGrid{width:100%;font-size:14px}#capGrid th,#capGrid td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+#capGrid thead th{font-weight:600;font-size:13px;color:var(--mute);border-bottom:1px solid var(--ink);vertical-align:bottom}
+#capGrid th[scope=row]{text-align:left;font-weight:500}#capGrid td small{display:block;color:var(--mute);font-size:12px}
+#capGrid td.u0{background:color-mix(in srgb,var(--c1) 22%,transparent)}#capGrid td.u1{background:color-mix(in srgb,var(--c2) 38%,transparent)}#capGrid td.u2{background:color-mix(in srgb,var(--c4) 32%,transparent)}
+#capGrid td[data-w]{cursor:pointer}#capGrid td[data-w]:hover,#capGrid td[data-w]:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+#capKey{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0}#capKey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 #cellDlg::backdrop{background:rgba(0,0,0,.35)}
 #cellDlg .hd{display:flex;gap:16px;align-items:start;justify-content:space-between;padding:18px 22px 10px;border-bottom:1px solid var(--rule)}
 #cellDlg .bd{padding:12px 22px 22px;max-height:72vh;overflow:auto}
@@ -156,6 +162,14 @@ button.warn.armed{background:var(--red);color:var(--bg)}
   <p class="lede" id="chartSub"></p>
   <div class="key"><span><i></i>Actual, on or ahead</span><span><i class="r"></i>Actual, behind</span><span><i class="m"></i>Line of balance</span></div>
   <div id="chart"></div>
+</section>
+
+<section id="capacity">
+  <h2>Work center load</h2>
+  <p class="lede" id="capSub"></p>
+  <div id="capKey"><span><i style="background:color-mix(in srgb,var(--c1) 45%,transparent)"></i>Under 85% of capacity</span><span><i style="background:color-mix(in srgb,var(--c2) 60%,transparent)"></i>85–100%</span><span><i style="background:color-mix(in srgb,var(--c4) 55%,transparent)"></i>Over capacity</span></div>
+  <div class="scroll"><table id="capGrid"></table></div>
+  <p class="note">Load is the run hours of every make-part requirement, for all contract lines and sales orders, that is not covered by stock: quantities on work orders go to the order's work center, uncovered quantities to the part's primary work center. Each requirement's hours are spread evenly over the working days of the part's lead time, ending on its need date. Capacity is hours per day times working days in the bucket. The line of balance itself still assumes unlimited capacity. Click a cell to see what makes up the load.</p>
 </section>
 
 <section id="classic">
@@ -271,7 +285,7 @@ button.warn.armed{background:var(--red);color:var(--bg)}
       <tr><td>Delivery schedule</td><td>Contract No., Line No., Delivery No., Delivery Date, Quantity</td><td>Without a delivery number, deliveries on the same line and date add together.</td></tr>
       <tr><td>Sales orders</td><td>SO No., Line No., Customer No., Customer Name, Part No., Quantity, Delivery Date, Contract No., Contract Line No.</td><td>Blank contract = standalone demand. Against a contract line, the part is the contract line's part.</td></tr>
       <tr><td>Shop calendar holidays</td><td>Date, Description</td><td>Working weekdays and the calendar code are set on the page.</td></tr>
-      <tr><td>Item master</td><td>Part No., Description, Make/Buy, Lead Time, On Hand, Primary Vendor No., Work Center</td><td>Lead time is in working days for make parts and calendar days for buy parts.</td></tr>
+      <tr><td>Item master</td><td>Part No., Description, Make/Buy, Lead Time, On Hand, Primary Vendor No., Work Center, Run Hrs/Unit</td><td>Lead time is in working days for make parts and calendar days for buy parts.</td></tr>
       <tr><td>Contract stock</td><td>Contract No., Line No., Part No., Reserved Qty</td><td>The part must be in the line's bill of materials.</td></tr>
       <tr><td>Bill of materials</td><td>Parent Part No., Component Part No., Qty Per</td><td>Qty per one parent.</td></tr>
       <tr><td>Purchase and work orders</td><td>Order No., Order Type, Part No., Vendor No., Vendor Name, Work Center, Quantity, Due Date, Promise Date, Pegged Contract No., Pegged Line No.</td><td>Order type is PO or WO. Blank pegging = unpegged order, shared by every line.</td></tr>
@@ -298,8 +312,9 @@ const PARTS=[
 const VENDS=[{id:'v1',no:'200110',name:'Midwest Castings LLC',city:'Peoria, IL',country:'US'},{id:'v2',no:'200245',name:'Precision Bearing Supply',city:'Cleveland, OH',country:'US'},
   {id:'v3',no:'200318',name:'Apex Motor Works',city:'Milwaukee, WI',country:'US'},{id:'v4',no:'200402',name:'SealTech Industries',city:'Houston, TX',country:'US'}];
 PARTS.forEach(p=>p.vendor=({d:'v1',h:'v2',i:'v3',j:'v4'})[p.id]||''); // primary vendor of buy parts
-const WCS=[{id:'w1',code:'ASSY-10',name:'Pump assembly and test',dept:'Assembly',cap:16},{id:'w2',code:'MACH-20',name:'CNC machining',dept:'Machining',cap:20},
-  {id:'w3',code:'ROT-30',name:'Rotor assembly cell',dept:'Assembly',cap:8}];
+const WCS=[{id:'w1',code:'ASSY-10',name:'Pump assembly and test',dept:'Assembly',cap:24},{id:'w2',code:'MACH-20',name:'CNC machining',dept:'Machining',cap:24},
+  {id:'w3',code:'ROT-30',name:'Rotor assembly cell',dept:'Assembly',cap:10}];
+PARTS.forEach(p=>p.hrs=({a:2,b:3.5,c:1.5,e:2.5,f:1.2,g:1.6})[p.id]||0); // run hours per unit of make parts
 PARTS.forEach(p=>p.wc=({a:'w1',b:'w1',c:'w2',e:'w3',f:'w2',g:'w2'})[p.id]||''); // primary work center of make parts
 // on hand stock and open supply orders: [qty, promise week index or null]
 // on hand stock and open orders: [qty, promise week, due week, contract item the order is assigned to ('' = stock order)]
@@ -381,8 +396,8 @@ function addSupply(s){ // earlier saves had no stock or supply orders: borrow th
     s.parts.forEach(p=>{if(p.onhand==null)p.onhand=PARTS.find(x=>x.id===p.id)?.onhand||0})}
   return s;
 }
-function toWC(s){ // saves from before the work center master
-  if(s.workcenters)return s;s.workcenters=[];(s.parts||[]).forEach(p=>{if(p.wc===undefined)p.wc=''});(s.orders||[]).forEach(o=>{if(o.wc===undefined)o.wc=''});return s;
+function toWC(s){ // saves from before the work center master (and before run hours)
+  (s.parts||[]).forEach(p=>{if(p.hrs==null)p.hrs=0});if(s.workcenters)return s;s.workcenters=[];(s.parts||[]).forEach(p=>{if(p.wc===undefined)p.wc=''});(s.orders||[]).forEach(o=>{if(o.wc===undefined)o.wc=''});return s;
 }
 function toVend(s){ // saves from before the vendor master
   if(s.vendors)return s;s.vendors=[];(s.parts||[]).forEach(p=>{if(p.vendor===undefined)p.vendor=''});(s.orders||[]).forEach(o=>{if(o.vendor===undefined)o.vendor=''});return s;
@@ -496,7 +511,7 @@ function allocate(B){
   cal();const dem={},out=new Map(),ev=new Map();out.ev=ev; // ev: unit:row -> every requirement event with what covered it
   units().forEach((l,ci)=>{if(!part(l.part))return;const L=demandOf(l);
     tree(l.part).forEach((t,k)=>L.forEach(x=>{const need=needOf(dn(x.date),t.steps),q=t.q*num(x.qty);
-      if(q>1e-9){const d={key:l.id+':'+k+':'+bIndex(need,B),need,qty:q,ci,clin:l.id,so:!!l.so,deliv:x,per:t.q,takes:[]};(dem[t.pt.id]=dem[t.pt.id]||[]).push(d);const ek=l.id+':'+k;if(!ev.has(ek))ev.set(ek,[]);ev.get(ek).push(d)}}))});
+      if(q>1e-9){const d={key:l.id+':'+k+':'+bIndex(need,B),need,qty:q,ci,clin:l.id,so:!!l.so,deliv:x,per:t.q,pid:t.pt.id,takes:[]};(dem[t.pt.id]=dem[t.pt.id]||[]).push(d);const ek=l.id+':'+k;if(!ev.has(ek))ev.set(ek,[]);ev.get(ek).push(d)}}))});
   const clinIds=new Set(S.clins.map(l=>l.id));
   const dueKey=o=>o.due??o.prom??1e9; // order due date sequence; no due date -> promise date -> last
   for(const pid in dem){
@@ -578,7 +593,7 @@ function render(){
     return `<div class="cr"><span style="padding-left:${g.depth*.8}em">${esc(g.pt.name||'Unnamed')}</span><div class="trk" title="Actual ${fmt(g.act)}, required ${fmt(g.need)}"><div class="fill${bad?' bad':''}" style="width:${a}%"></div><div class="mk" style="left:${m}%"></div></div><span class="gap ${bad?'bad':'ok'}">${fmt(g.act)} / ${fmt(g.need)} <small>(${gap>=0?'+':''}${fmt(gap)})</small></span></div>`;
   }).join('');
   $('chartSub').textContent=`On ${when}: actual completed vs. required (line of balance) for ${c?c.no:S.selC==='__so'?'sales orders with no contract':'no contract'}${S.selL?', line '+(units().find(l=>l.id===S.selL)?.no||''):', all lines'}. Drawn in end-item equivalents so parts with different quantities per unit compare on one scale.`;
-  renderClassic(B,BK,rn);
+  renderClassic(B,BK,rn);renderCap(BK,AL,rn);
   behind.sort((a,b)=>b.eq-a.eq);
   const where=c?` on ${esc(c.no)}`:S.selC==='__so'?' on sales orders with no contract':'';
   $('finding').innerHTML=!A.length?'Choose a contract with at least one line to see its line of balance.':
@@ -667,7 +682,7 @@ function renderSched(){
    (L.length?`<tfoot><tr><td colspan="5" class="note">${L.map(l=>{const t=sum(linesOf(l).map(x=>x.qty));return `${esc(l.no)}: <span id="st-${esc(l.id)}" class="num">${fmt(t)}</span> of ${fmt(num(l.qty))} scheduled`}).join(' · ')}</td></tr></tfoot>`:'');
 }
 function renderParts(){
-  $('parts').innerHTML=`<thead><tr>${H('Part No.')}${H('Description')}${H('Make/Buy')}${H('Lead time')}${H('On hand')}${H('Primary vendor / work center')}${H('On contract')}${H('Used in')}<th id="actH" style="text-align:right">Actual</th><th></th></tr></thead><tbody>`+
+  $('parts').innerHTML=`<thead><tr>${H('Part No.')}${H('Description')}${H('Make/Buy')}${H('Lead time')}${H('On hand')}${H('Run hrs/unit')}${H('Primary vendor / work center')}${H('On contract')}${H('Used in')}<th id="actH" style="text-align:right">Actual</th><th></th></tr></thead><tbody>`+
    partOrder().map(p=>{const e=esc(p.id),used=S.asm.filter(a=>a.child===p.id).map(a=>part(a.parent)?.pn).filter(Boolean),
      on=S.clins.filter(l=>l.part===p.id).map(l=>`${con(l.con)?.no||'?'}/${l.no}`);
     return `<tr data-id="${e}"><td>${inp('pn-'+e,'pn',p.pn,'text','style="width:7.5em;min-width:0" aria-label="Part number"')}</td>
@@ -675,6 +690,7 @@ function renderParts(){
     <td><select id="s-${e}" data-f="src" aria-label="Make or buy">${[['Make','Make'],['Buy','Buy']].map(([v,t])=>`<option value="${v}"${v===p.src?' selected':''}>${t}</option>`).join('')}</select></td>
     <td style="white-space:nowrap">${inp('l-'+e,'lt',p.lt,'number',`min="0" aria-label="Lead time in ${ltWD(p)?'working':'calendar'} days"`)}<span class="unit">${ltWD(p)?'wd':'d'}</span></td>
     <td>${inp('oh-'+e,'onhand',p.onhand??0,'number','min="0" aria-label="On hand quantity"')}</td>
+    <td>${p.src==='Buy'?'<span class="note" style="margin:0">Bought</span>':inp('rh-'+e,'hrs',p.hrs??0,'number','min="0" step="0.1" style="width:5em;min-width:0" aria-label="Run hours per unit"')}</td>
     <td>${p.src==='Buy'?`<select id="pv-${e}" data-f="vendor" aria-label="Primary vendor">${vendOpts(p.vendor)}</select>`:`<select id="pw-${e}" data-f="wc" aria-label="Primary work center">${wcOpts(p.wc)}</select>`}</td>
     <td class="note" style="margin:0">${on.length?esc(on.join(', ')):'No'}</td>
     <td class="note" style="margin:0">${used.length?esc(used.join(', ')):'Not a component'}</td>
@@ -773,7 +789,7 @@ bind('custs','customers',f=>{if(f==='no'||f==='name')keep(()=>{renderCons();rend
 $('addcust').onclick=()=>{push(true);const id=uid('u'),max=S.customers.reduce((m,c)=>Math.max(m,parseInt(c.no,10)||0),100000);S.customers.push({id,no:String(max+1),name:'New customer',city:'',country:''});all();$('um-'+id)?.select()};
 bind('cons','contracts',()=>{keep(()=>{renderClins();renderParts()});render()},all,[]);
 bind('clins','clins',f=>{if(f==='no')keep(()=>{renderSched();renderParts()});render()},all,['qty','price']);
-bind('parts','parts',f=>{if(f==='name'||f==='pn')keep(()=>{renderParts();renderClins();renderAsm();renderTx();renderOrds()});render()},all,['lt','onhand']);
+bind('parts','parts',f=>{if(f==='name'||f==='pn')keep(()=>{renderParts();renderClins();renderAsm();renderTx();renderOrds()});render()},all,['lt','onhand','hrs']);
 bind('asm','asm',()=>render(),all,['qty']);
 bind('sord','sorders',f=>{if(f==='so'||f==='ln')keep(()=>render());else render()},(f,x)=>{
   if(f==='clin'&&x.clin){const l=S.clins.find(y=>y.id===x.clin);if(l)x.part=l.part}
@@ -824,7 +840,7 @@ $('addclin').onclick=()=>{
   const id=uid('l'),L=S.clins.filter(l=>l.con===S.selC),no=String(L.reduce((m,l)=>Math.max(m,parseInt(l.no,10)||0),0)+1);
   const top=S.parts.find(p=>!S.asm.some(a=>a.child===p.id))||S.parts[0];
   S.clins.push({id,con:con(S.selC)?S.selC:S.contracts[0].id,no,part:top.id,qty:0,price:0});all();$('lp-'+id)?.focus()};
-$('addpart').onclick=()=>{push(true);const id=uid('p');S.parts.push({id,pn:'NEW-'+(S.parts.length+1),name:'New part',src:'Make',lt:7,onhand:0,vendor:'',wc:''});all();$('n-'+id)?.select()};
+$('addpart').onclick=()=>{push(true);const id=uid('p');S.parts.push({id,pn:'NEW-'+(S.parts.length+1),name:'New part',src:'Make',lt:7,onhand:0,vendor:'',wc:'',hrs:0});all();$('n-'+id)?.select()};
 $('addasm').onclick=()=>{
   const p=S.clins.find(l=>l.con===S.selC)?part(S.clins.find(l=>l.con===S.selC).part):S.parts[0];if(!p)return;
   const bad=ancestors(p.id),c=S.parts.find(i=>!bad.has(i.id)&&!S.asm.some(a=>a.parent===p.id&&a.child===i.id))||S.parts.find(i=>!bad.has(i.id));
@@ -906,6 +922,47 @@ function renderClassic(B,BK,rn){
 }
 function niceTicks(max){const raw=max/5,mag=Math.pow(10,Math.floor(Math.log10(raw||1))),st=[1,2,2.5,5,10].map(m=>m*mag).find(v=>v>=raw)||raw;const out=[];for(let v=0;v<=max+1e-9;v+=st)out.push(Math.round(v*1000)/1000);return out}
 // cell detail pop-up: the deliveries behind a cell's quantity and the stock and orders covering each
+// Work center load: run hours of make-part requirements not covered by stock, spread over the working days of the
+// part's lead time ending on the need date. Work orders load their own work center; uncovered quantity loads the part's.
+const fmtH=v=>fmt(Math.round(v*10)/10);
+function capLoad(BK,AL){
+  const L=new Map(),get=(w,i)=>{const k=w+'|'+i;if(!L.has(k))L.set(k,{h:0,items:[]});return L.get(k)};
+  const bAt=x=>{if(x<BK[0].s||x>BK[BK.length-1].e)return -1;for(let i=0;i<BK.length;i++)if(x<=BK[i].e)return i;return -1};
+  for(const [ek,evs] of AL.ev)for(const d of evs){const pt=part(d.pid);if(!pt||pt.src==='Buy'||!(num(pt.hrs)>0))continue;
+    const pcs=[...d.takes.filter(x=>x.src==='Work order').map(x=>({wc:x.wc||pt.wc||'',q:x.q,no:x.no})),...(d.short>1e-9?[{wc:pt.wc||'',q:d.short,no:''}]:[])];
+    if(!pcs.length)continue;const lt=Math.max(0,Math.round(num(pt.lt))),days=[];
+    if(lt){for(let x=subWD(d.need,lt);x<d.need;x++)if(isWork(x))days.push(x)}if(!days.length)days.push(d.need);
+    pcs.forEach(pc=>{const H=pc.q*num(pt.hrs),per=H/days.length,acc=new Map();days.forEach(x=>{const i=bAt(x);if(i>=0)acc.set(i,(acc.get(i)||0)+per)});
+      acc.forEach((h,i)=>{const c=get(pc.wc,i);c.h+=h;c.items.push({d,pt,no:pc.no,q:pc.q,tot:H,h,ek})})})}
+  return L;
+}
+function renderCap(BK,AL,rn){
+  const L=capLoad(BK,AL),rows=[...S.workcenters];if([...L.keys()].some(k=>k.startsWith('|')))rows.push({id:'',code:'No work center',name:'',cap:0});
+  const cap=(w,b)=>num(w.cap)*wdCount(b.s,b.e),r=bIndex(rn,BK);let worst=null;
+  const cell=(w,i)=>{const c=L.get(w.id+'|'+i),b=BK[i],C=cap(w,b);if(!c||c.h<1e-6)return `<td${C?'':' class="note"'}>${C?'–':''}</td>`;
+    const u=C?c.h/C:Infinity;if(!worst||u>worst.u)worst={u,w,b};
+    return `<td class="${u>1+1e-9?'u2':u>=.85?'u1':'u0'}" data-w="${esc(w.id)}|${i}" tabindex="0" title="${esc(`${w.code}: ${fmtH(c.h)} h of ${fmtH(C)} h capacity`)}">${fmtH(c.h)} h<small>${C?Math.round(u*100)+'%':'no capacity'}</small></td>`};
+  $('capGrid').innerHTML=`<thead><tr><th scope="col" style="text-align:left">Work center</th><th scope="col">Capacity<br>h/day</th>${BK.map((b,i)=>`<th scope="col"${i===r?' class="rv"':''}>${esc(bText(b))}</th>`).join('')}</tr></thead><tbody>`+
+    (rows.length?rows.map(w=>`<tr><th scope="row">${esc(`${w.code} ${w.name||''}`.trim())}</th><td>${w.id?fmtH(num(w.cap)):''}</td>${BK.map((b,i)=>cell(w,i)).join('')}</tr>`).join(''):`<tr><td colspan="${BK.length+2}" class="note" style="text-align:left">No work centers. Add them in the work center master.</td></tr>`)+'</tbody>';
+  const hrs=S.parts.some(p=>p.src!=='Buy'&&num(p.hrs)>0);
+  $('capSub').textContent=!hrs?'No make part has run hours yet. Enter Run hrs/unit in the item master to see work center load.':
+    worst&&worst.u>1+1e-9?`${worst.w.code} is the most overloaded: ${Number.isFinite(worst.u)?Math.round(worst.u*100)+'% of capacity':'load with no capacity'} in ${bText(worst.b)}. Hours needed in each bucket to keep every contract line on its line of balance.`:
+    'Every work center is within capacity across the horizon. Hours needed in each bucket to keep every contract line on its line of balance.';
+}
+function openCap(id){
+  if(!LAST)return;const [wid,is]=id.split('|'),i=+is,{BK,AL}=LAST,b=BK[i],L=capLoad(BK,AL),c=L.get(wid+'|'+i);if(!c||!b)return;
+  const w=S.workcenters.find(x=>x.id===wid)||{code:'No work center',name:'',cap:0},C=num(w.cap)*wdCount(b.s,b.e);
+  const lineTxt=ek=>{const u=ek.split(':')[0];if(u.startsWith('so:')){const x=S.sorders.find(y=>'so:'+y.id===u);return x?`SO ${x.so}/${x.ln}`:''}const l=S.clins.find(y=>y.id===u);return l?`${con(l.con)?.no||'?'} / ${l.no}`:''};
+  $('cellDlgT').textContent=`${w.code} ${w.name||''}`.trim();
+  $('cellDlgS').innerHTML=`Work center load · ${S.bucket==='week'?esc(bText(b).split(' ')[0])+', ':''}${esc(fd(b.s))}${b.e>b.s?' – '+esc(fd(b.e)):''} · Load <b>${fmtH(c.h)} h</b> of ${fmtH(C)} h capacity${C?` (${Math.round(c.h/C*100)}%)`:''}`;
+  const it=[...c.items].sort((a,z)=>a.d.need-z.d.need);
+  $('cellDlgB').innerHTML=`<h3>What makes up the load</h3><table><thead><tr><th>Part</th><th>Demand from</th><th>Need date</th><th>Order</th><th class="n">Quantity</th><th class="n">Run h/unit</th><th class="n">Total hours</th><th class="n">Hours in this bucket</th></tr></thead><tbody>`+
+    it.map(x=>`<tr><td>${esc(x.pt.pn)} ${esc(x.pt.name||'')}</td><td>${esc(lineTxt(x.ek))}</td><td>${esc(fd(x.d.need))}</td><td>${x.no?esc(x.no):'<span class="note" style="margin:0">Not yet ordered</span>'}</td><td class="n">${fmt(x.q)}</td><td class="n">${fmtH(num(x.pt.hrs))}</td><td class="n">${fmtH(x.tot)}</td><td class="n">${fmtH(x.h)}</td></tr>`).join('')+
+    `</tbody><tfoot><tr><td colspan="7">Total</td><td class="n">${fmtH(c.h)}</td></tr></tfoot></table><p class="note">Each requirement's hours are spread evenly over the working days of the part's lead time ending on its need date; this bucket gets the share that falls in it.</p>`;
+  const dlg=$('cellDlg');if(!dlg.open)dlg.showModal();$('cellDlgX').focus();
+}
+$('capGrid').addEventListener('click',e=>{const t=e.target.closest('td[data-w]');if(t)openCap(t.dataset.w)});
+$('capGrid').addEventListener('keydown',e=>{const t=e.target.closest('td[data-w]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openCap(t.dataset.w)}});
 function openCell(id){
   if(!LAST)return;const [uid_,ks,ps]=id.split('|'),k=+ks,p=+ps,{BK,B,AL}=LAST,blk=B.find(x=>x.l.id===uid_);if(!blk)return;
   const t=blk.T.at(k),b=BK.at(p);if(!t||!b)return;const per=S.view==='per',lo=per?(p?BK.at(p-1).e:-Infinity):-Infinity;
@@ -1021,7 +1078,7 @@ const ALIAS={
   cons:{contractno:'VBELN',contract:'VBELN',contractnumber:'VBELN',description:'KTEXT',customerno:'KUNNR',customernumber:'KUNNR',customer:'NAME1',customername:'NAME1'},
   clins:{contractno:'VBELN',contract:'VBELN',contractnumber:'VBELN',lineno:'POSNR',line:'POSNR',linenumber:'POSNR',partno:'MATNR',part:'MATNR',partnumber:'MATNR',orderqty:'KWMENG',quantity:'KWMENG',qty:'KWMENG',unitprice:'NETPR',price:'NETPR'},
   sched:{contractno:'VBELN',contract:'VBELN',lineno:'POSNR',line:'POSNR',deliveryno:'ETENR',delivery:'ETENR',deliverydate:'EDATU',date:'EDATU',quantity:'WMENG',qty:'WMENG'},
-  parts:{partno:'MATNR',part:'MATNR',partnumber:'MATNR',description:'MAKTX',makebuy:'BESKZ',makeorbuy:'BESKZ',leadtime:'LT',onhand:'LABST',primaryvendorno:'VEND',primaryvendor:'VEND',vendorno:'VEND',vendor:'VEND',workcenter:'WC',workcentre:'WC',primaryworkcenter:'WC',qtyonhand:'LABST'},
+  parts:{runhrsunit:'HRS',runhoursunit:'HRS',runhours:'HRS',runhoursperunit:'HRS',runhrs:'HRS',hoursperunit:'HRS',partno:'MATNR',part:'MATNR',partnumber:'MATNR',description:'MAKTX',makebuy:'BESKZ',makeorbuy:'BESKZ',leadtime:'LT',onhand:'LABST',primaryvendorno:'VEND',primaryvendor:'VEND',vendorno:'VEND',vendor:'VEND',workcenter:'WC',workcentre:'WC',primaryworkcenter:'WC',qtyonhand:'LABST'},
   ords:{orderno:'AUFNR',order:'AUFNR',ordernumber:'AUFNR',partno:'MATNR',part:'MATNR',partnumber:'MATNR',quantity:'MENGE',qty:'MENGE',duedate:'GLTRP',promisedate:'GLTRS',vendorno:'VEND',vendor:'VEND',vendorname:'VENDNAME',supplierno:'VEND',supplier:'VEND',workcenter:'WC',workcentre:'WC',peggedcontractno:'KDAUF',peggedlineno:'KDPOS'},
   sorders:{sono:'SO',salesorderno:'SO',salesorder:'SO',salesordernumber:'SO',lineno:'LN',line:'LN',solineno:'LN',customerno:'CUST',customernumber:'CUST',customer:'CUST',customername:'CUSTNAME',partno:'MATNR',part:'MATNR',partnumber:'MATNR',quantity:'QTY',qty:'QTY',deliverydate:'DATE',date:'DATE',duedate:'DATE',contractno:'VBELN',contractlineno:'POSNR'},
   cstock:{contractno:'VBELN',contract:'VBELN',lineno:'POSNR',line:'POSNR',partno:'MATNR',part:'MATNR',partnumber:'MATNR',reservedqty:'QTY',quantity:'QTY',qty:'QTY'},
@@ -1088,14 +1145,14 @@ const IO={
       if(!x){x={id:uid('e'),clin:l.id,et:nextEt(l.id),date,qty:0};S.lines.push(x);t.add++;seen.add(key)}
       else if(!seen.has(key)){x.qty=0;seen.add(key);t.upd++}
       x.qty+=q})}},
-  parts:{label:'parts',cols:'Part No. (required), Description, Make/Buy, Lead Time (working days for make, calendar days for buy), On Hand, Primary Vendor No., Work Center',cascade:'and every contract line, BOM row, order and transaction that uses them',
+  parts:{label:'parts',cols:'Part No. (required), Description, Make/Buy, Lead Time (working days for make, calendar days for buy), On Hand, Primary Vendor No., Work Center, Run Hrs/Unit (make parts)',cascade:'and every contract line, BOM row, order and transaction that uses them',
     purge(){S.parts=[];S.asm=[];S.orders=[];S.cstock=[];S.sorders=[];S.txns=[];S.clins=[]},
     load(R,t){R.forEach(r=>{if(!r.MATNR)return t.skip('no part number');let p=findPart(r.MATNR);
       if(!p){p={id:uid('p'),pn:r.MATNR,name:'',src:'Make',lt:0,onhand:0};S.parts.push(p);t.add++}else t.upd++;
       if('MAKTX' in r)p.name=r.MAKTX;
       if('BESKZ' in r&&r.BESKZ)p.src=/^(B|P)/i.test(r.BESKZ)?'Buy':'Make'; // Buy, B or Purchased
       const lt=r.LT;if(lt)p.lt=pnum(lt);
-      if('LABST' in r)p.onhand=pnum(r.LABST);
+      if('LABST' in r)p.onhand=pnum(r.LABST);if('HRS' in r)p.hrs=pnum(r.HRS);
       if('VEND' in r)p.vendor=vendFor(r.VEND,'',t);
       if('WC' in r)p.wc=wcFor(r.WC,t)})}},
   ords:{label:'orders',cols:'Order No., Part No., Vendor No. (purchase orders), Work Center (work orders), Quantity, Due Date, Promise Date (blank = none), Pegged Contract No. + Pegged Line No. (blank = not pegged)',cascade:'',
@@ -1160,7 +1217,7 @@ const EX={
   cons:()=>[['Contract No.','Description','Customer No.','Customer Name','Contract Value'],...S.contracts.map(k=>[k.no,k.title,custOf(k.cust)?.no||'',custOf(k.cust)?.name||'',fmt(S.clins.filter(l=>l.con===k.id).reduce((t,l)=>t+num(l.qty)*num(l.price),0))])],
   clins:()=>[['Contract No.','Line No.','Part No.','Order Qty','Unit Price','Extended Price'],...S.clins.map(l=>[conNo(l.con),l.no,pn(l.part),num(l.qty),num(l.price),fmt(num(l.qty)*num(l.price))])],
   sched:()=>[['Contract No.','Line No.','Delivery No.','Delivery Date','Quantity'],...S.lines.filter(x=>clinOf(x.clin)).map(x=>{const l=clinOf(x.clin);return [conNo(l.con),l.no,x.et,x.date,num(x.qty)]})],
-  parts:()=>[['Part No.','Description','Make/Buy','Lead Time','On Hand','Primary Vendor No.','Work Center'],...S.parts.map(p=>[p.pn,p.name,p.src==='Buy'?'Buy':'Make',num(p.lt),num(p.onhand),p.src==='Buy'?vendOf(p.vendor)?.no||'':'',p.src==='Buy'?'':wcOf(p.wc)?.code||''])],
+  parts:()=>[['Part No.','Description','Make/Buy','Lead Time','On Hand','Primary Vendor No.','Work Center','Run Hrs/Unit'],...S.parts.map(p=>[p.pn,p.name,p.src==='Buy'?'Buy':'Make',num(p.lt),num(p.onhand),p.src==='Buy'?vendOf(p.vendor)?.no||'':'',p.src==='Buy'?'':wcOf(p.wc)?.code||'',p.src==='Buy'?'':num(p.hrs)])],
   ords:()=>[['Order No.','Order Type','Part No.','Vendor No.','Vendor Name','Work Center','Quantity','Due Date','Promise Date','Pegged Contract No.','Pegged Line No.'],...S.orders.map(o=>{const l=clinOf(o.clin);
     const v=part(o.part)?.src==='Buy'?vendOf(o.vendor):null;return [o.no,part(o.part)?.src==='Buy'?'PO':'WO',pn(o.part),v?.no||'',v?.name||'',part(o.part)?.src==='Buy'?'':wcOf(o.wc)?.code||'',num(o.qty),o.due||'',o.prom||'',l?conNo(l.con):'',l?l.no:'']})],
   sorders:()=>[['SO No.','Line No.','Customer No.','Customer Name','Part No.','Quantity','Delivery Date','Contract No.','Contract Line No.'],...S.sorders.map(x=>{const l=clinOf(x.clin);return [x.so,x.ln,custOf(x.cust)?.no||'',custOf(x.cust)?.name||'',pn(x.part),num(x.qty),x.date||'',l?conNo(l.con):'',l?l.no:'']})],

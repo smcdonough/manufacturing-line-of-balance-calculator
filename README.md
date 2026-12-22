@@ -9,6 +9,8 @@ beyond Google Fonts.
   of a part that must be finished to meet the contract line's delivery
   schedule, offset by cumulative lead time.
 - **Customer master:** contracts and sales orders pick their customer from it.
+- **Work center load:** hours per work center and time bucket against
+  capacity, from run hours per unit on make parts.
 - **Work center master:** make parts name a primary work center and work
   orders name their work center (capacity recorded for reference only).
 - **Vendor master:** buy parts name a primary vendor and purchase orders
@@ -127,6 +129,7 @@ erDiagram
         number on_hand "free stock"
         string primary_vendor_no FK "buy parts, optional"
         string work_center FK "make parts, optional"
+        number run_hours_per_unit "make parts"
     }
     BILL_OF_MATERIALS {
         string parent_part_no PK,FK

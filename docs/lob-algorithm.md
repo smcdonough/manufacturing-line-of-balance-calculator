@@ -127,6 +127,17 @@ At the status date, each part’s actual is compared with its required quantity.
 4. **End-item equivalents:** both values are divided by the part’s average qty per end item, so parts used 1, 2 or 4 per unit share one scale. Each chart bar shows actual, with a marker at the required quantity.
 5. **Headline:** the number of parts behind, and the worst one, ranked by its shortfall in end-item equivalents. For example: “On Feb 5, 2027, 6 of 10 parts on C-1042 are behind the line. Worst: Electric motor, 33 short.”
 
+## Step 7: Load the work centers
+
+After allocation, every make-part requirement that is not covered by stock must be built. Its run hours are the quantity times the part's **Run hrs/unit** in the item master.
+
+- Quantity covered by a work order loads that order's work center; uncovered quantity loads the part's primary work center (or "No work center").
+- The hours are spread evenly over the working days of the part's lead time, ending the day before the need date (on the need date itself if the lead time is zero). Each bucket gets the share that falls in it; days outside the horizon are dropped.
+- Capacity in a bucket is the work center's hours per day times the shop-calendar working days in it.
+- Cells are colored under 85%, 85–100% and over 100% of capacity. Clicking a cell lists the requirements behind its hours.
+
+Load covers all contract lines and sales orders, whatever line is selected. It is a report only: the line of balance still assumes unlimited capacity and does not move work to fit.
+
 ## Worked example: the electric motor on C-1042 line 1
 
 The sample’s weekly grid starts Monday, Jan 4, 2027. Line 1 delivers hydraulic pumps (PMP-1000) on Fridays, starting with 5 on Jan 22. Each pump needs one final assembly (PMP-1100), and each assembly needs one electric motor (MTR-4000).
