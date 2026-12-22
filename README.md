@@ -16,8 +16,11 @@ beyond Google Fonts.
   balance at a chosen status date.
 - **Calendar dates:** columns are days, ISO weeks or months from a horizon
   start date. Schedule lines (EDATU), promise dates (EINDT / GLTRS) and
-  posting dates (BUDAT) are real dates; lead times (DZEIT / PLIFZ) are in
-  calendar days.
+  posting dates (BUDAT) are real dates.
+- **Factory calendar:** working weekdays and public holidays (T001W-FABKL,
+  TFACD, THOL). In-house production time (DZEIT) counts working days;
+  planned delivery time (PLIFZ) counts calendar days, as in SAP, unless set
+  to working days.
 - **Each table** can be uploaded from CSV, tab-delimited text or Excel with
   SAP field-name headers, copied out as CSV, and purged.
 
