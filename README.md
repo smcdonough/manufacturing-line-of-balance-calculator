@@ -51,6 +51,8 @@ How the calculation works, step by step: [docs/lob-algorithm.md](docs/lob-algori
 
 SAP equivalents of every table and field: [docs/sap-mapping.md](docs/sap-mapping.md).
 
+Release notes: [CHANGELOG.md](CHANGELOG.md).
+
 Tables: Customer master, Vendor master, Work center master, Routing, Contracts, Contract lines, Delivery schedule, Sales orders, Shop calendar,
 Item master, Contract stock, Bill of materials, Purchase and work orders, Inventory
 transactions.
